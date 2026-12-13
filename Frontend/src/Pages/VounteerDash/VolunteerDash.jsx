@@ -183,6 +183,24 @@ const Dashboard = () => {
 
     const handleLogout = () => {
         setShowLogoutModal(false);
+        const refreshToken =
+          localStorage.getItem("refreshToken") ||
+          sessionStorage.getItem("refreshToken");
+        if (refreshToken) {
+          fetch("http://127.0.0.1:8000/api/auth/logout/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refresh: refreshToken }),
+          }).catch(() => {});
+        }
+        localStorage.removeItem("accessToken");
+        localStorage.removeItem("refreshToken");
+        localStorage.removeItem("userRole");
+        localStorage.removeItem("user");
+        sessionStorage.removeItem("accessToken");
+        sessionStorage.removeItem("refreshToken");
+        sessionStorage.removeItem("userRole");
+        sessionStorage.removeItem("user");
         navigate("/login");
     };
 

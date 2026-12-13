@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import {
   Plus,
   Eye,
@@ -63,7 +63,7 @@ const VolunteerManager = () => {
     };
   };
 
-  const loadVolunteers = async () => {
+  const loadVolunteers = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -75,11 +75,11 @@ const VolunteerManager = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadVolunteers();
-  }, []);
+  }, [loadVolunteers]);
 
   const stats = useMemo(() => {
     const total = volunteers.length;
@@ -155,7 +155,11 @@ const VolunteerManager = () => {
       resetForm();
     } catch (err) {
       console.error(err.response?.data || err);
-      setError("Failed to save volunteer. Check the form and try again.");
+      setError(
+        err.response?.data?.email?.[0] ||
+        err.response?.data?.detail ||
+        "Failed to save volunteer. Check the form and try again."
+      );
     }
   };
 
@@ -205,18 +209,6 @@ const VolunteerManager = () => {
 
     if (today > endDate) return "Completed";
     return "Active";
-  };
-
-  const getDaysRemaining = (createdDate, driveSpan) => {
-    const today = new Date();
-    const created = new Date(createdDate);
-    const spanDays = parseInt(driveSpan) || 0;
-    const endDate = new Date(created);
-    endDate.setDate(endDate.getDate() + spanDays);
-
-    const diffTime = endDate - today;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays > 0 ? diffDays : 0;
   };
 
   const getLightTheme = () => ({
@@ -345,6 +337,8 @@ const VolunteerManager = () => {
             </button>
           </div>
         </div>
+        {error && <p role="alert" className="text-red-600">{error}</p>}
+        {loading && <p className="text-slate-500">Loading volunteers...</p>}
 
         {/* Summary Statistics */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -770,23 +764,6 @@ const VolunteerManager = () => {
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <label
-                      className={`block text-sm font-medium ${themeStyles.textPrimary}`}
-                    >
-                      Created Date <span className="text-red-600">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      name="createdDate"
-                      value={formData.createdDate}
-                      onChange={handleInputChange}
-                      disabled={viewMode}
-                      required
-                      style={{ colorScheme: theme === "dark" ? "dark" : "light" }}
-                      className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} transition-all`}
-                    />
-                  </div>
                 </div>
 
                 {!viewMode && (
@@ -807,8 +784,7 @@ const VolunteerManager = () => {
                         !formData.email ||
                         !formData.phone ||
                         !formData.driveName ||
-                        !formData.driveSpan ||
-                        !formData.createdDate
+                        !formData.driveSpan
                       }
                       className="flex-1 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >

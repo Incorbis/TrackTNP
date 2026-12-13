@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { notificationsApi } from '../../../Utils/api/NotificationApi';
 import { Bell, Calendar, User, Users, UserCheck, CheckCircle } from 'lucide-react';
 import { useTheme } from '../../../Utils/context/ThemeContext'; // Adjust the path based on your structure
 
-export default function VolunteerNotifications({ userType = 'student' }) {
+export default function VolunteerNotifications({ userType = 'volunteer' }) {
   const { theme: themeMode } = useTheme();
   const isDarkTheme = themeMode === 'dark';
 
@@ -35,50 +36,40 @@ export default function VolunteerNotifications({ userType = 'student' }) {
     emptyStateIcon: "text-slate-400",
   };
 
-  const [notifications] = useState([
-    {
-      id: '1',
-      title: 'Campus Drive - TechCorp',
-      message: 'TechCorp campus drive scheduled for next week. Please prepare your resumes and register by Friday.',
-      recipient_type: 'students',
-      created_at: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-      created_by: 'coordinator',
-    },
-    {
-      id: '2',
-      title: 'Volunteer Meeting',
-      message: 'Monthly volunteer coordination meeting on Saturday at 10 AM in Conference Room A.',
-      recipient_type: 'volunteers',
-      created_at: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(),
-      created_by: 'coordinator',
-    },
-    {
-      id: '3',
-      title: 'Important: Document Submission',
-      message: 'All students and volunteers must submit updated documents by end of this month.',
-      recipient_type: 'both',
-      created_at: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-      created_by: 'coordinator',
-    },
-    {
-      id: '4',
-      title: 'Resume Workshop',
-      message: 'Join our resume building workshop this Thursday at 3 PM. Learn from industry experts and get your resume reviewed.',
-      recipient_type: 'students',
-      created_at: new Date(Date.now() - 1 * 24 * 60 * 60 * 1000).toISOString(),
-      created_by: 'coordinator',
-    },
-    {
-      id: '5',
-      title: 'Task Assignment Update',
-      message: 'New task assignments have been posted. Please check your dashboard and complete them before the deadline.',
-      recipient_type: 'volunteers',
-      created_at: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
-      created_by: 'coordinator',
-    },
-  ]);
-
+  const [notifications, setNotifications] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [readNotifications, setReadNotifications] = useState(new Set());
+
+  useEffect(() => {
+    let active = true;
+
+    notificationsApi.list()
+      .then(items => {
+        if (!active) return;
+        setNotifications(items.map(notification => {
+          const isBroadcast = !notification.targetColleges?.length
+            && !notification.targetDepartments?.length
+            && !notification.targetYears?.length;
+          return {
+            ...notification,
+            created_at: notification.createdAt,
+            recipient_type: isBroadcast ? 'both' : 'students',
+          };
+        }));
+      })
+      .catch(error => {
+        if (active) setLoadError(error.message || 'Unable to load notifications.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const filteredNotifications = notifications.filter(notification => {
     if (userType === 'student') {
@@ -89,15 +80,33 @@ export default function VolunteerNotifications({ userType = 'student' }) {
     return true;
   });
 
-  const unreadCount = filteredNotifications.filter(n => !readNotifications.has(n.id)).length;
+  const isRead = notification => notification.isRead || readNotifications.has(notification.id);
+  const unreadCount = filteredNotifications.filter(n => !isRead(n)).length;
 
-  const markAsRead = (id) => {
-    setReadNotifications(prev => new Set(prev).add(id));
+  const markAsRead = async (id) => {
+    if (readNotifications.has(id) || notifications.find(item => item.id === id)?.isRead) return;
+    setActionError("");
+    try {
+      await notificationsApi.markRead(id);
+      setReadNotifications(prev => new Set(prev).add(id));
+    } catch (error) {
+      setActionError(error.message || 'Unable to mark this notification as read.');
+    }
   };
 
-  const markAllAsRead = () => {
-    const allIds = filteredNotifications.map(n => n.id);
-    setReadNotifications(new Set(allIds));
+  const markAllAsRead = async () => {
+    setActionError("");
+    const unread = filteredNotifications.filter(notification => !isRead(notification));
+    const results = await Promise.allSettled(
+      unread.map(notification => notificationsApi.markRead(notification.id))
+    );
+    const successfulIds = unread
+      .filter((_, index) => results[index].status === 'fulfilled')
+      .map(notification => notification.id);
+    setReadNotifications(prev => new Set([...prev, ...successfulIds]));
+    if (successfulIds.length !== unread.length) {
+      setActionError('Some notifications could not be marked as read. Please try again.');
+    }
   };
 
   const formatDate = (dateString) => {
@@ -174,7 +183,14 @@ export default function VolunteerNotifications({ userType = 'student' }) {
           </div>
 
           <div className={`divide-y ${theme.cardBorder}`}>
-            {filteredNotifications.length === 0 ? (
+            {actionError && (
+              <p role="alert" className="p-4 text-sm text-red-600">{actionError}</p>
+            )}
+            {loading ? (
+              <p className={`p-12 text-center ${theme.textSecondary}`}>Loading notifications...</p>
+            ) : loadError ? (
+              <p role="alert" className="p-12 text-center text-red-600">{loadError}</p>
+            ) : filteredNotifications.length === 0 ? (
               <div className={`p-12 text-center ${theme.emptyStateBg}`}>
                 <Bell className={`w-16 h-16 mx-auto mb-4 ${theme.emptyStateIcon}`} />
                 <p className={`text-lg ${theme.textSecondary}`}>
@@ -188,27 +204,27 @@ export default function VolunteerNotifications({ userType = 'student' }) {
               filteredNotifications.map((notification) => {
                 const recipientInfo = getRecipientBadge(notification.recipient_type);
                 const RecipientIcon = recipientInfo.icon;
-                const isRead = readNotifications.has(notification.id);
+                const notificationIsRead = isRead(notification);
 
                 return (
                   <div
                     key={notification.id}
                     onClick={() => markAsRead(notification.id)}
                     className={`p-6 transition-all duration-200 cursor-pointer ${
-                      !isRead ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''
+                      !notificationIsRead ? 'bg-blue-50/50 dark:bg-blue-900/10' : ''
                     } ${theme.cardHoverShadow}`}
                   >
                     <div className="flex gap-4">
-                      <div className={`p-2 rounded-lg h-fit ${!isRead ? 'bg-blue-100 dark:bg-blue-900/30' : 'bg-gray-100 dark:bg-gray-800'}`}>
-                        <Bell className={`w-5 h-5 ${!isRead ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}`} />
+                      <div className={`p-2 rounded-lg h-fit ${!notificationIsRead ? 'bg-blue-100 dark:bg-blue-900/30' : 'bg-gray-100 dark:bg-gray-800'}`}>
+                        <Bell className={`w-5 h-5 ${!notificationIsRead ? 'text-blue-600 dark:text-blue-400' : 'text-gray-400'}`} />
                       </div>
 
                       <div className="flex-1">
                         <div className="flex items-start justify-between gap-3 mb-2">
-                          <h3 className={`text-lg font-semibold ${theme.textPrimary} ${!isRead ? 'font-bold' : ''}`}>
+                          <h3 className={`text-lg font-semibold ${theme.textPrimary} ${!notificationIsRead ? 'font-bold' : ''}`}>
                             {notification.title}
                           </h3>
-                          {!isRead && (
+                          {!notificationIsRead && (
                             <span className="w-2 h-2 bg-blue-600 rounded-full mt-2 flex-shrink-0"></span>
                           )}
                         </div>
@@ -226,7 +242,7 @@ export default function VolunteerNotifications({ userType = 'student' }) {
                             <Calendar className="w-4 h-4" />
                             {formatDate(notification.created_at)}
                           </div>
-                          {isRead && (
+                          {notificationIsRead && (
                             <div className={`flex items-center gap-1.5 text-xs ${theme.textTertiary}`}>
                               <CheckCircle className="w-3.5 h-3.5" />
                               Read

@@ -1,15 +1,8 @@
 import axios from "axios";
+import { apiClient } from "./client";
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  "http://localhost:8000/api";
-
-const client = axios.create({
-  baseURL: API_BASE_URL,
-  headers: {
-    "Content-Type": "application/json",
-  },
-});
+const client = apiClient;
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
 
 
 // ============================================================
@@ -984,7 +977,7 @@ export const deleteFile =
 // ============================================================
 
 export const getStudentDrives = async () => {
-  const { data } = await client.get("/companies/");
+  const { data } = await client.get("/student/company-drives/");
 
   return data.results ?? data;
 };
@@ -999,11 +992,6 @@ export const checkEligibility =
     const { data } =
       await client.get(
         `/student/company-drives/${companyId}/eligibility/`,
-        {
-          params: {
-            student_id: 1,
-          },
-        }
       );
 
     return data;
@@ -1019,14 +1007,21 @@ export const applyForDrive =
 
     const { data } =
       await client.post(
-        `/student/company-drives/${companyId}/apply/`,
-        {
-          student_id: 1,
-        }
+        `/student/company-drives/${companyId}/apply/`
       );
 
     return data;
   };
+
+export const fetchColleges = async () => {
+  const { data } = await client.get("/colleges/");
+  return data.results ?? data;
+};
+
+export const fetchDepartments = async () => {
+  const { data } = await client.get("/departments/");
+  return data.results ?? data;
+};
 
 
 // ============================================================
@@ -1058,6 +1053,39 @@ export const companyApi = {
   checkEligibility,
 
   applyForDrive,
+
+  fetchDriveApplications: async (params = {}) => {
+    const { data } = await client.get("/drive-applications/", { params });
+    return data.results ?? data;
+  },
+
+  fetchDriveRounds: async (companyId) => {
+    const { data } = await client.get("/drive-rounds/", {
+      params: { company: companyId },
+    });
+    return data.results ?? data;
+  },
+
+  createDriveRound: async (round) => {
+    const { data } = await client.post("/drive-rounds/", round);
+    return data;
+  },
+
+  recordRoundResult: async (applicationId, roundId, result) => {
+    const { data } = await client.patch(
+      `/drive-applications/${applicationId}/round-result/`,
+      { round_id: roundId, result }
+    );
+    return data;
+  },
+
+  setDriveDecision: async (applicationId, outcome) => {
+    const { data } = await client.patch(
+      `/drive-applications/${applicationId}/decision/`,
+      { outcome }
+    );
+    return data;
+  },
 };
 
 
@@ -1119,9 +1147,9 @@ export const getFeedbackCompanies = async () => {
 export default companyApi;
 export const fetchCompanyFiles = (companyId) =>
   axios
-    .get(`${API_BASE}/company-files/`, { params: { company: companyId } })
+    .get(`${API_BASE_URL}/company-files/`, { params: { company: companyId } })
     .then((res) => res.data);
 
 
 export const fetchCompanyById = (id) =>
-  axios.get(`${API_BASE}/companies/${id}/`).then((res) => res.data);
+  axios.get(`${API_BASE_URL}/companies/${id}/`).then((res) => res.data);

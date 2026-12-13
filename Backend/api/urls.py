@@ -1,0 +1,106 @@
+from rest_framework.routers import DefaultRouter
+from django.urls import path, include
+
+from api.views import (
+    InternshipViewSet,
+    CertificationViewSet,
+    OfferLetterViewSet,
+    CompanyViewSet,
+    VolunteerViewSet,
+    StaffViewSet,
+    CalendarEventViewSet,
+    NotificationViewSet,
+    StudentCompanyDriveViewSet,
+    ProjectViewSet,
+    DriveApplicationViewSet,
+    DriveRoundViewSet,
+)
+from api.views.auth_views import LoginView, LogoutView
+from rest_framework_simplejwt.views import TokenRefreshView
+from api.views.volunteer_views import VolunteerSelfView
+from api.views.org_views import CollegeViewSet, DepartmentViewSet
+from api.views.admin_student_views import AdminStudentViewSet
+
+
+router = DefaultRouter()
+
+
+router.register(
+    r"internships",
+    InternshipViewSet,
+    basename="internship",
+)
+
+
+router.register(
+    r"certifications",
+    CertificationViewSet,
+    basename="certification",
+)
+
+router.register(
+    r"projects",
+    ProjectViewSet,
+    basename="project",
+)
+
+
+router.register(
+    r"offer-letters",
+    OfferLetterViewSet,
+    basename="offerletter",
+)
+
+
+router.register(
+    r"companies",
+    CompanyViewSet,
+    basename="company",
+)
+
+
+router.register(
+    r"notifications",
+    NotificationViewSet,
+    basename="notification",
+)
+
+
+# ============================================================
+# STUDENT COMPANY DRIVES
+# ============================================================
+
+router.register(
+    r"student/company-drives",
+    StudentCompanyDriveViewSet,
+    basename="student-company-drive",
+)
+router.register(
+    r'volunteers',
+    VolunteerViewSet,
+    basename='volunteer'
+)
+
+router.register(
+    r'staff',
+    StaffViewSet,
+    basename='staff'
+)
+router.register(r'events', CalendarEventViewSet, basename='calendarevent')
+router.register(r"drive-applications", DriveApplicationViewSet, basename="drive-application")
+router.register(r"drive-rounds", DriveRoundViewSet, basename="drive-round")
+router.register(r"colleges", CollegeViewSet, basename="college")
+router.register(r"departments", DepartmentViewSet, basename="department")
+router.register(r"students", AdminStudentViewSet, basename="admin-student")
+
+
+urlpatterns = [
+    path("auth/login/", LoginView.as_view(), name="auth-login"),
+    path("auth/refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
+    path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
+    path("volunteer/me/", VolunteerSelfView.as_view(), name="volunteer-self"),
+    path(
+        "",
+        include(router.urls),
+    ),
+]

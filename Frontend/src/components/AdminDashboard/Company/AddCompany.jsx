@@ -30,6 +30,8 @@ import {
   deleteCompany,
   uploadCompanyFile,
   companyFromApi,
+  fetchColleges,
+  fetchDepartments,
 } from "../../../Utils/api/companyApi";
 
 /* ============================================================
@@ -307,9 +309,19 @@ const getEmptyFormData = () => ({
    NORMALIZE API DATA FOR EDIT FORM
    ============================================================ */
 
-const normalizeCompanyForForm = (company) => {
+const normalizeCompanyForForm = (company, colleges = []) => {
+  const eligibleColleges = (company.eligibleColleges || []).map((value) =>
+    colleges.find(
+      (college) =>
+        college.name === value ||
+        college.code === value ||
+        String(college.id) === String(value)
+    )?.name || value
+  );
+
   return {
     ...company,
+    eligibleColleges,
 
     recruitmentMethod: findValue(
       RECRUITMENT_METHODS,
@@ -661,6 +673,9 @@ const CompanyManager = () => {
   const { theme } = useTheme();
 
   const [companies, setCompanies] = useState([]);
+  const [collegeOptions, setCollegeOptions] = useState([]);
+  const [departmentOptions, setDepartmentOptions] = useState([]);
+  const [organizationError, setOrganizationError] = useState("");
 
   const [loading, setLoading] = useState(true);
 
@@ -701,31 +716,13 @@ const CompanyManager = () => {
   const [formData, setFormData] =
     useState(getEmptyFormData());
 
-  const batchYears = [
-    "2025",
-    "2026",
-    "2027",
-    "2028",
-    "2029",
-  ];
-
-  const branches = [
-    "Computer Engineering",
-    "Computer Science & Engineering (AI & ML)",
-    "Computer Engineering (Regional Language)",
-    "Electronic and Telecommunication",
-    "Civil",
-    "Mechanical",
-    "Information Technology",
-    "Automobile Engineering",
-  ];
-
-  const colleges = [
-    "PCCOE",
-    "PCCOER",
-    "NMIET",
-    "NCER",
-  ];
+  const currentYear = new Date().getFullYear();
+  const batchYears = Array.from(
+    { length: 5 },
+    (_, index) => String(currentYear - 2 + index)
+  );
+  const branches = [...new Set(departmentOptions.map((department) => department.name))];
+  const colleges = collegeOptions.map((college) => college.name);
 
   const themeStyles =
     theme === "dark"
@@ -776,6 +773,18 @@ const CompanyManager = () => {
     };
 
     loadCompanies();
+  }, []);
+
+  useEffect(() => {
+    Promise.all([fetchColleges(), fetchDepartments()])
+      .then(([collegeList, departmentList]) => {
+        setCollegeOptions(collegeList);
+        setDepartmentOptions(departmentList);
+      })
+      .catch((error) => {
+        console.error("Failed to load college eligibility options:", error);
+        setOrganizationError("Couldn't load your assigned colleges and departments.");
+      });
   }, []);
 
   /* ============================================================
@@ -886,6 +895,18 @@ function handleInputChange(event) {
   const handleSubmit = async (
     action = "save"
   ) => {
+    if (collegeOptions.length === 0) {
+      setSaveError(
+        "No colleges are assigned to your account. Ask the platform superuser to configure them before creating a drive."
+      );
+      return;
+    }
+
+    if (editingId === null && formData.eligibleColleges.length === 0) {
+      setSaveError("Select at least one eligible college for this drive.");
+      return;
+    }
+
     setSaving(true);
     setSaveError("");
 
@@ -1020,7 +1041,7 @@ function handleInputChange(event) {
 
   const handleEdit = (company) => {
     setFormData(
-      normalizeCompanyForForm(company)
+      normalizeCompanyForForm(company, collegeOptions)
     );
 
     setAdditionalFiles([
@@ -1045,7 +1066,7 @@ function handleInputChange(event) {
 
   const handleView = (company) => {
     setFormData(
-      normalizeCompanyForForm(company)
+      normalizeCompanyForForm(company, collegeOptions)
     );
 
     setAdditionalFiles([]);
@@ -2068,6 +2089,9 @@ function handleInputChange(event) {
                     >
                       Eligible Batch Years
                     </label>
+                    <p className={`mb-2 text-sm ${themeStyles.textSecondary}`}>
+                      Defaults span {currentYear - 2} through {currentYear + 2}.
+                    </p>
 
                     <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
 
@@ -2158,6 +2182,11 @@ function handleInputChange(event) {
                     >
                       Eligible Colleges
                     </label>
+                    {organizationError && (
+                      <p role="alert" className={`mb-2 text-sm ${themeStyles.errorText}`}>
+                        {organizationError}
+                      </p>
+                    )}
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
@@ -2193,6 +2222,11 @@ function handleInputChange(event) {
                       )}
 
                     </div>
+                    {!organizationError && colleges.length === 0 && (
+                      <p className="text-sm text-amber-600">
+                        No colleges are assigned to this admin yet. Ask the platform superuser to assign them.
+                      </p>
+                    )}
                   </div>
 
                 </FormSection>
