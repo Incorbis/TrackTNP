@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import {
   Star,
   Building2,
@@ -7,14 +7,22 @@ import {
   X,
   ArrowLeft,
 } from "lucide-react";
+
 import { useTheme } from "../../Utils/context/ThemeContext";
+import { companyApi } from "../../Utils/api/companyAPI";
 
 const PlacementFeedbackSystem = () => {
   const { theme } = useTheme();
   const isDarkTheme = theme === "dark";
+
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
   const [selectedCompany, setSelectedCompany] = useState(null);
   const [rating, setRating] = useState(0);
+
+  const [companies, setCompanies] = useState([]);
+  const [loadingCompanies, setLoadingCompanies] = useState(true);
+  const [companyError, setCompanyError] = useState("");
+
   const [formData, setFormData] = useState({
     companyName: "",
     packageValue: "",
@@ -24,143 +32,271 @@ const PlacementFeedbackSystem = () => {
     preparation: "",
   });
 
-  // Light Theme Function
+  // ============================================================
+  // LIGHT THEME
+  // ============================================================
+
   const getLightTheme = () => ({
     background: "bg-gradient-to-br from-slate-50 to-slate-100",
+
     cardBg: "bg-white",
     cardBorder: "border-slate-200",
     cardShadow: "shadow-md",
     cardHoverShadow: "hover:shadow-xl",
+
     textPrimary: "text-slate-900",
     textSecondary: "text-slate-600",
     textTertiary: "text-slate-400",
+
     inputBg: "bg-white",
     inputBorder: "border-slate-300",
     inputDisabled: "disabled:bg-slate-100",
     inputText: "text-slate-900",
     inputPlaceholder: "placeholder:text-slate-400",
+
     modalOverlay: "bg-black/60",
     modalHeader: "bg-slate-100",
     modalHeaderBorder: "border-slate-200",
+
     statCard1Gradient: "from-white to-blue-50",
     statCard2Gradient: "from-white to-green-50",
     statCard3Gradient: "from-white to-purple-50",
+
     statIcon1Bg: "bg-blue-100",
     statIcon1Text: "text-blue-600",
+
     statIcon2Bg: "bg-green-100",
     statIcon2Text: "text-green-600",
+
     statIcon3Bg: "bg-purple-100",
     statIcon3Text: "text-purple-600",
+
     dividerBorder: "border-slate-200",
+
     buttonBg: "bg-white",
     buttonBorder: "border-slate-300",
     buttonHover: "hover:bg-slate-50",
+
     completedBadge: "bg-green-500",
+
     pendingBadge: "bg-slate-200",
     pendingBadgeText: "text-slate-700",
+
     formHeaderGradient: "bg-slate-100",
   });
 
-  // Dark Theme Function
+  // ============================================================
+  // DARK THEME
+  // ============================================================
+
   const getDarkTheme = () => ({
     background: "bg-gradient-to-br from-slate-950 to-slate-900",
+
     cardBg: "bg-slate-900",
     cardBorder: "border-slate-700",
     cardShadow: "shadow-lg shadow-black/20",
     cardHoverShadow: "hover:shadow-2xl hover:shadow-black/40",
+
     textPrimary: "text-slate-50",
     textSecondary: "text-slate-400",
     textTertiary: "text-slate-500",
+
     inputBg: "bg-slate-950",
     inputBorder: "border-slate-600",
     inputDisabled: "disabled:bg-slate-800",
     inputText: "text-slate-50",
     inputPlaceholder: "placeholder:text-slate-500",
+
     modalOverlay: "bg-black/80",
     modalHeader: "bg-slate-800",
     modalHeaderBorder: "border-slate-700",
+
     statCard1Gradient: "from-slate-800 to-blue-900/30",
     statCard2Gradient: "from-slate-800 to-green-900/30",
     statCard3Gradient: "from-slate-800 to-purple-900/30",
+
     statIcon1Bg: "bg-blue-900/30",
     statIcon1Text: "text-blue-400",
+
     statIcon2Bg: "bg-green-900/30",
     statIcon2Text: "text-green-400",
+
     statIcon3Bg: "bg-purple-900/30",
     statIcon3Text: "text-purple-400",
+
     dividerBorder: "border-slate-700",
+
     buttonBg: "bg-slate-700",
     buttonBorder: "border-slate-600",
     buttonHover: "hover:bg-slate-600",
+
     completedBadge: "bg-green-600",
+
     pendingBadge: "bg-slate-700",
     pendingBadgeText: "text-slate-300",
+
     formHeaderGradient: "bg-slate-800",
   });
 
-  const themeStyles = isDarkTheme ? getDarkTheme() : getLightTheme();
+  const themeStyles = isDarkTheme
+    ? getDarkTheme()
+    : getLightTheme();
 
-  const [companies, setCompanies] = useState([
-    {
-      id: 1,
-      name: "Google",
-      date: "2024-01-15",
-      package: "45 LPA",
-      role: "Software Engineer",
-      feedbackCompleted: true,
-    },
-    {
-      id: 2,
-      name: "Microsoft",
-      date: "2024-01-20",
-      package: "42 LPA",
-      role: "SDE-1",
-      feedbackCompleted: false,
-    },
-    {
-      id: 3,
-      name: "Amazon",
-      date: "2024-02-01",
-      package: "38 LPA",
-      role: "SDE",
-      feedbackCompleted: true,
-    },
-    {
-      id: 4,
-      name: "Goldman Sachs",
-      date: "2024-02-10",
-      package: "35 LPA",
-      role: "Analyst",
-      feedbackCompleted: false,
-    },
-    {
-      id: 5,
-      name: "Adobe",
-      date: "2024-01-25",
-      package: "40 LPA",
-      role: "Software Engineer",
-      feedbackCompleted: false,
-    },
-    {
-      id: 6,
-      name: "Flipkart",
-      date: "2024-01-18",
-      package: "28 LPA",
-      role: "SDE-1",
-      feedbackCompleted: true,
-    },
-  ]);
+  // ============================================================
+  // FETCH COMPLETED + ELIGIBLE COMPANY DRIVES
+  // STATIC STUDENT ID = 1
+  // ============================================================
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadFeedbackCompanies = async () => {
+      setLoadingCompanies(true);
+      setCompanyError("");
+
+      try {
+        // --------------------------------------------------------
+        // 1. Fetch all companies
+        // --------------------------------------------------------
+
+        const allCompanies =
+          await companyApi.fetchCompanies();
+
+        const companiesArray = Array.isArray(allCompanies)
+          ? allCompanies
+          : [];
+
+        // --------------------------------------------------------
+        // 2. Only completed drives
+        // --------------------------------------------------------
+
+        const completedCompanies =
+          companiesArray.filter((company) => {
+            return (
+              company.drive_completed === true ||
+              company.drive_completed === "true" ||
+              company.drive_completed === "True" ||
+              company.drive_completed === 1
+            );
+          });
+
+        // --------------------------------------------------------
+        // 3. Check eligibility for student ID 1
+        // --------------------------------------------------------
+
+        const eligibleCompanies = [];
+
+        for (const company of completedCompanies) {
+          try {
+            const eligibility =
+              await companyApi.checkEligibility(
+                company.id
+              );
+
+            if (eligibility?.eligible === true) {
+              eligibleCompanies.push({
+                ...company,
+
+                id: company.id,
+
+                name:
+                  company.company_name ||
+                  company.name ||
+                  "Unnamed Company",
+
+                date:
+                  company.date ||
+                  company.drive_date ||
+                  null,
+
+                package:
+                  company.salary_offered ||
+                  company.package ||
+                  "Not specified",
+
+                role:
+                  company.job_profile ||
+                  company.role ||
+                  "Not specified",
+
+                feedbackCompleted:
+                  company.feedback_completed === true ||
+                  company.feedbackCompleted === true,
+              });
+            }
+          } catch (eligibilityError) {
+            // ----------------------------------------------------
+            // If one company eligibility fails, do not break
+            // the complete feedback page.
+            // ----------------------------------------------------
+
+            console.error(
+              `Eligibility check failed for company ${company.id}`,
+              eligibilityError
+            );
+          }
+        }
+
+        if (isMounted) {
+          setCompanies(eligibleCompanies);
+        }
+      } catch (error) {
+        console.error(
+          "Failed to fetch feedback companies:",
+          error
+        );
+
+        if (isMounted) {
+          setCompanyError(
+            error?.message ||
+              "Unable to load company drives."
+          );
+
+          setCompanies([]);
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingCompanies(false);
+        }
+      }
+    };
+
+    loadFeedbackCompanies();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // ============================================================
+  // STATISTICS
+  // ============================================================
 
   const stats = useMemo(() => {
     const totalCompanies = companies.length;
-    const feedbackCompleted = companies.filter(
-      (c) => c.feedbackCompleted
-    ).length;
-    const feedbackIncomplete = companies.filter(
-      (c) => !c.feedbackCompleted
-    ).length;
-    return { totalCompanies, feedbackCompleted, feedbackIncomplete };
+
+    const feedbackCompleted =
+      companies.filter(
+        (company) =>
+          company.feedbackCompleted
+      ).length;
+
+    const feedbackIncomplete =
+      companies.filter(
+        (company) =>
+          !company.feedbackCompleted
+      ).length;
+
+    return {
+      totalCompanies,
+      feedbackCompleted,
+      feedbackIncomplete,
+    };
   }, [companies]);
+
+  // ============================================================
+  // RESET FORM
+  // ============================================================
 
   const resetForm = () => {
     setFormData({
@@ -171,100 +307,211 @@ const PlacementFeedbackSystem = () => {
       jobProfile: "",
       preparation: "",
     });
+
     setRating(0);
     setSelectedCompany(null);
   };
 
+  // ============================================================
+  // INPUT CHANGE
+  // ============================================================
+
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   };
+
+  // ============================================================
+  // COMPANY SELECT
+  // ============================================================
 
   const handleCompanySelect = (company) => {
     setSelectedCompany(company);
+
     setFormData({
-      companyName: company.name,
-      packageValue: company.package,
+      companyName:
+        company.name ||
+        company.company_name ||
+        "",
+
+      packageValue:
+        company.package ||
+        company.salary_offered ||
+        "",
+
       numberOfRounds: "",
+
       roundsInfo: "",
-      jobProfile: company.role,
+
+      jobProfile:
+        company.role ||
+        company.job_profile ||
+        "",
+
       preparation: "",
     });
+
+    setRating(0);
     setShowFeedbackForm(true);
   };
 
+  // ============================================================
+  // SUBMIT FEEDBACK
+  // ============================================================
+
   const handleSubmit = () => {
-    if (rating === 0) {
-      alert("Please provide a rating before submitting");
+    if (!selectedCompany) {
+      alert("Please select a company.");
       return;
     }
+
+    if (rating === 0) {
+      alert(
+        "Please provide a rating before submitting"
+      );
+      return;
+    }
+
+    // ----------------------------------------------------------
+    // Currently marking locally.
+    //
+    // When your backend feedback POST endpoint is available,
+    // this is where the API call can be added.
+    // ----------------------------------------------------------
+
     setCompanies((prev) =>
-      prev.map((c) =>
-        c.id === selectedCompany.id ? { ...c, feedbackCompleted: true } : c
+      prev.map((company) =>
+        company.id === selectedCompany.id
+          ? {
+              ...company,
+              feedbackCompleted: true,
+            }
+          : company
       )
     );
-    alert("Feedback submitted successfully!");
+
+    alert(
+      "Feedback submitted successfully!"
+    );
+
     setShowFeedbackForm(false);
+
     resetForm();
   };
 
+  // ============================================================
+  // FORMAT DATE
+  // ============================================================
+
   const formatDate = (dateString) => {
+    if (!dateString) {
+      return "Not specified";
+    }
+
     const date = new Date(dateString);
-    return date.toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
+
+    if (Number.isNaN(date.getTime())) {
+      return dateString;
+    }
+
+    return date.toLocaleDateString(
+      "en-US",
+      {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+      }
+    );
   };
 
+  // ============================================================
+  // RENDER
+  // ============================================================
+
   return (
-    <div className={`min-h-screen ${themeStyles.background} p-6`}>
+    <div
+      className={`min-h-screen ${themeStyles.background} p-6`}
+    >
       {!showFeedbackForm ? (
         <div className="max-w-full mx-auto">
-          {/* Header */}
+
+          {/* ================================================== */}
+          {/* HEADER */}
+          {/* ================================================== */}
+
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-10">
             <div>
-              <h1 className={`text-3xl font-bold ${themeStyles.textPrimary}`}>
+              <h1
+                className={`text-3xl font-bold ${themeStyles.textPrimary}`}
+              >
                 Placement Feedback
               </h1>
-              <p className={`mt-2 ${themeStyles.textSecondary}`}>
-                Provide feedback for placement drives you've participated in
+
+              <p
+                className={`mt-2 ${themeStyles.textSecondary}`}
+              >
+                Provide feedback for placement drives
+                you've participated in
               </p>
             </div>
           </div>
 
-          {/* Stats Grid */}
+          {/* ================================================== */}
+          {/* STATS */}
+          {/* ================================================== */}
+
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-10">
+
             {[
               {
                 icon: Building2,
                 label: "Total Companies",
                 value: stats.totalCompanies,
                 subtitle: "placement drives",
-                bgColor: themeStyles.statCard1Gradient,
-                borderColor: themeStyles.dividerBorder,
-                iconBg: themeStyles.statIcon1Bg,
-                iconColor: themeStyles.statIcon1Text,
+                bgColor:
+                  themeStyles.statCard1Gradient,
+                borderColor:
+                  themeStyles.dividerBorder,
+                iconBg:
+                  themeStyles.statIcon1Bg,
+                iconColor:
+                  themeStyles.statIcon1Text,
               },
+
               {
                 icon: CheckCircle2,
                 label: "Feedback Completed",
                 value: stats.feedbackCompleted,
                 subtitle: "submissions done",
-                bgColor: themeStyles.statCard2Gradient,
-                borderColor: themeStyles.dividerBorder,
-                iconBg: themeStyles.statIcon2Bg,
-                iconColor: themeStyles.statIcon2Text,
+                bgColor:
+                  themeStyles.statCard2Gradient,
+                borderColor:
+                  themeStyles.dividerBorder,
+                iconBg:
+                  themeStyles.statIcon2Bg,
+                iconColor:
+                  themeStyles.statIcon2Text,
               },
+
               {
                 icon: AlertCircle,
                 label: "Feedback Incomplete",
-                value: stats.feedbackIncomplete,
-                subtitle: "pending submissions",
-                bgColor: themeStyles.statCard3Gradient,
-                borderColor: themeStyles.dividerBorder,
-                iconBg: themeStyles.statIcon3Bg,
-                iconColor: themeStyles.statIcon3Text,
+                value:
+                  stats.feedbackIncomplete,
+                subtitle:
+                  "pending submissions",
+                bgColor:
+                  themeStyles.statCard3Gradient,
+                borderColor:
+                  themeStyles.dividerBorder,
+                iconBg:
+                  themeStyles.statIcon3Bg,
+                iconColor:
+                  themeStyles.statIcon3Text,
               },
             ].map((stat, idx) => (
               <div
@@ -272,143 +519,256 @@ const PlacementFeedbackSystem = () => {
                 className={`rounded-2xl border ${stat.borderColor} p-6 shadow-lg hover:shadow-xl transition-all duration-300 backdrop-blur-sm bg-gradient-to-br ${stat.bgColor}`}
               >
                 <div className="flex items-center justify-between">
+
                   <div>
                     <p
                       className={`text-sm font-medium ${themeStyles.textSecondary}`}
                     >
                       {stat.label}
                     </p>
+
                     <h3
                       className={`text-3xl font-bold ${themeStyles.textPrimary} mt-2`}
                     >
                       {stat.value}
                     </h3>
-                    <p className={`text-sm ${themeStyles.textTertiary} mt-1`}>
+
+                    <p
+                      className={`text-sm ${themeStyles.textTertiary} mt-1`}
+                    >
                       {stat.subtitle}
                     </p>
                   </div>
+
                   <div
                     className={`h-12 w-12 ${stat.iconBg} rounded-full flex items-center justify-center flex-shrink-0`}
                   >
-                    <stat.icon className={`h-6 w-6 ${stat.iconColor}`} />
+                    <stat.icon
+                      className={`h-6 w-6 ${stat.iconColor}`}
+                    />
                   </div>
+
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Company Table */}
+          {/* ================================================== */}
+          {/* COMPANY TABLE */}
+          {/* ================================================== */}
+
           <div
             className={`${themeStyles.cardBg} border ${themeStyles.cardBorder} rounded-2xl p-6 ${themeStyles.cardShadow} ${themeStyles.cardHoverShadow} transition-shadow`}
           >
+
             <div className="flex items-center gap-2 mb-6">
-              <Building2 size={20} className={themeStyles.statIcon1Text} />
+
+              <Building2
+                size={20}
+                className={
+                  themeStyles.statIcon1Text
+                }
+              />
+
               <h2
                 className={`text-xl font-semibold ${themeStyles.textPrimary}`}
               >
                 Company Placement Drives
               </h2>
+
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead
-                  className={`${themeStyles.cardBg} border-b ${themeStyles.dividerBorder}`}
+
+            {/* ================================================== */}
+            {/* LOADING */}
+            {/* ================================================== */}
+
+            {loadingCompanies && (
+              <div
+                className={`py-12 text-center ${themeStyles.textSecondary}`}
+              >
+                Loading eligible completed drives...
+              </div>
+            )}
+
+            {/* ================================================== */}
+            {/* ERROR */}
+            {/* ================================================== */}
+
+            {!loadingCompanies &&
+              companyError && (
+                <div className="py-12 text-center text-red-500">
+                  {companyError}
+                </div>
+              )}
+
+            {/* ================================================== */}
+            {/* NO COMPANIES */}
+            {/* ================================================== */}
+
+            {!loadingCompanies &&
+              !companyError &&
+              companies.length === 0 && (
+                <div
+                  className={`py-12 text-center ${themeStyles.textSecondary}`}
                 >
-                  <tr>
-                    <th
-                      className={`px-6 py-4 text-left text-sm font-semibold ${themeStyles.textPrimary}`}
+                  No eligible completed company
+                  drives are available for feedback.
+                </div>
+              )}
+
+            {/* ================================================== */}
+            {/* TABLE */}
+            {/* ================================================== */}
+
+            {!loadingCompanies &&
+              !companyError &&
+              companies.length > 0 && (
+                <div className="overflow-x-auto">
+
+                  <table className="w-full">
+
+                    <thead
+                      className={`${themeStyles.cardBg} border-b ${themeStyles.dividerBorder}`}
                     >
-                      Sr No.
-                    </th>
-                    <th
-                      className={`px-6 py-4 text-left text-sm font-semibold ${themeStyles.textPrimary}`}
-                    >
-                      Company Name
-                    </th>
-                    <th
-                      className={`px-6 py-4 text-left text-sm font-semibold ${themeStyles.textPrimary}`}
-                    >
-                      Drive Date
-                    </th>
-                    <th
-                      className={`px-6 py-4 text-center text-sm font-semibold ${themeStyles.textPrimary}`}
-                    >
-                      Status
-                    </th>
-                    <th
-                      className={`px-6 py-4 text-center text-sm font-semibold ${themeStyles.textPrimary}`}
-                    >
-                      Action
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className={`divide-y ${themeStyles.dividerBorder}`}>
-                  {companies.map((company, index) => (
-                    <tr
-                      key={company.id}
-                      className={`${themeStyles.cardHoverShadow} transition-colors`}
-                    >
-                      <td
-                        className={`px-6 py-4 text-sm ${themeStyles.textPrimary} font-medium`}
-                      >
-                        {index + 1}
-                      </td>
-                      <td
-                        className={`px-6 py-4 text-sm ${themeStyles.textPrimary} font-medium`}
-                      >
-                        {company.name}
-                      </td>
-                      <td
-                        className={`px-6 py-4 text-sm ${themeStyles.textSecondary}`}
-                      >
-                        {formatDate(company.date)}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        {company.feedbackCompleted ? (
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${themeStyles.completedBadge} text-white`}
-                          >
-                            <CheckCircle2 className="h-3.5 w-3.5" />
-                            Completed
-                          </span>
-                        ) : (
-                          <span
-                            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${themeStyles.pendingBadge} ${themeStyles.pendingBadgeText}`}
-                          >
-                            <AlertCircle className="h-3.5 w-3.5" />
-                            Pending
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <button
-                          onClick={() => handleCompanySelect(company)}
-                          className={`inline-flex items-center justify-center px-4 py-2 text-sm rounded-lg font-medium transition-all ${
-                            company.feedbackCompleted
-                              ? `${themeStyles.buttonBg} border ${themeStyles.buttonBorder} ${themeStyles.buttonHover} ${themeStyles.textPrimary}`
-                              : "bg-blue-700 text-white hover:bg-blue-800"
-                          }`}
+                      <tr>
+
+                        <th
+                          className={`px-6 py-4 text-left text-sm font-semibold ${themeStyles.textPrimary}`}
                         >
-                          {company.feedbackCompleted ? "View/Edit" : "Feedback"}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                          Sr No.
+                        </th>
+
+                        <th
+                          className={`px-6 py-4 text-left text-sm font-semibold ${themeStyles.textPrimary}`}
+                        >
+                          Company Name
+                        </th>
+
+                        <th
+                          className={`px-6 py-4 text-left text-sm font-semibold ${themeStyles.textPrimary}`}
+                        >
+                          Drive Date
+                        </th>
+
+                        <th
+                          className={`px-6 py-4 text-center text-sm font-semibold ${themeStyles.textPrimary}`}
+                        >
+                          Status
+                        </th>
+
+                        <th
+                          className={`px-6 py-4 text-center text-sm font-semibold ${themeStyles.textPrimary}`}
+                        >
+                          Action
+                        </th>
+
+                      </tr>
+                    </thead>
+
+                    <tbody
+                      className={`divide-y ${themeStyles.dividerBorder}`}
+                    >
+
+                      {companies.map(
+                        (company, index) => (
+                          <tr
+                            key={company.id}
+                            className={`${themeStyles.cardHoverShadow} transition-colors`}
+                          >
+
+                            <td
+                              className={`px-6 py-4 text-sm ${themeStyles.textPrimary} font-medium`}
+                            >
+                              {index + 1}
+                            </td>
+
+                            <td
+                              className={`px-6 py-4 text-sm ${themeStyles.textPrimary} font-medium`}
+                            >
+                              {company.name}
+                            </td>
+
+                            <td
+                              className={`px-6 py-4 text-sm ${themeStyles.textSecondary}`}
+                            >
+                              {formatDate(
+                                company.date
+                              )}
+                            </td>
+
+                            <td className="px-6 py-4 text-center">
+
+                              {company.feedbackCompleted ? (
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${themeStyles.completedBadge} text-white`}
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  Completed
+                                </span>
+                              ) : (
+                                <span
+                                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium ${themeStyles.pendingBadge} ${themeStyles.pendingBadgeText}`}
+                                >
+                                  <AlertCircle className="h-3.5 w-3.5" />
+                                  Pending
+                                </span>
+                              )}
+
+                            </td>
+
+                            <td className="px-6 py-4 text-center">
+
+                              <button
+                                onClick={() =>
+                                  handleCompanySelect(
+                                    company
+                                  )
+                                }
+                                className={`inline-flex items-center justify-center px-4 py-2 text-sm rounded-lg font-medium transition-all ${
+                                  company.feedbackCompleted
+                                    ? `${themeStyles.buttonBg} border ${themeStyles.buttonBorder} ${themeStyles.buttonHover} ${themeStyles.textPrimary}`
+                                    : "bg-blue-700 text-white hover:bg-blue-800"
+                                }`}
+                              >
+                                {company.feedbackCompleted
+                                  ? "View/Edit"
+                                  : "Feedback"}
+                              </button>
+
+                            </td>
+
+                          </tr>
+                        )
+                      )}
+
+                    </tbody>
+                  </table>
+                </div>
+              )}
           </div>
         </div>
       ) : (
-        /* Feedback Form */
+
+        /* ====================================================== */
+        /* FEEDBACK FORM */
+        /* ====================================================== */
+
         <div className="max-w-[1400px] mx-auto">
+
           <div
             className={`${themeStyles.cardBg} border ${themeStyles.cardBorder} rounded-2xl ${themeStyles.cardShadow}`}
           >
+
+            {/* ================================================== */}
+            {/* FORM HEADER */}
+            {/* ================================================== */}
+
             <div
               className={`bg-gradient-to-r ${themeStyles.formHeaderGradient} px-6 py-4 flex justify-between items-center rounded-t-2xl`}
             >
+
               <div className="flex items-center gap-3">
+
                 <button
                   onClick={() => {
                     setShowFeedbackForm(false);
@@ -418,10 +778,15 @@ const PlacementFeedbackSystem = () => {
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                <h2 className={`text-2xl font-bold ${themeStyles.textPrimary}`}>
+
+                <h2
+                  className={`text-2xl font-bold ${themeStyles.textPrimary}`}
+                >
                   Placement Feedback Form
                 </h2>
+
               </div>
+
               <button
                 onClick={() => {
                   setShowFeedbackForm(false);
@@ -431,135 +796,223 @@ const PlacementFeedbackSystem = () => {
               >
                 <X className="h-5 w-5" />
               </button>
+
             </div>
+
             <div className="p-8 space-y-6">
+
               <div className="space-y-6">
-                {/* Company Name */}
+
+                {/* ================================================== */}
+                {/* COMPANY NAME */}
+                {/* ================================================== */}
+
                 <div className="space-y-2">
+
                   <label
                     className={`block text-sm font-medium ${themeStyles.textPrimary}`}
                   >
-                    Company Name <span className="text-red-500">*</span>
+                    Company Name{" "}
+                    <span className="text-red-500">
+                      *
+                    </span>
                   </label>
+
                   <input
                     type="text"
                     name="companyName"
-                    value={formData.companyName}
-                    onChange={handleInputChange}
-                    placeholder="Enter company name"
-                    required
-                    className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
+                    value={
+                      formData.companyName
+                    }
+                    readOnly
+                    className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg ${themeStyles.inputText} opacity-80 cursor-not-allowed`}
                   />
+
                 </div>
-                {/* Package Value */}
+
+                {/* ================================================== */}
+                {/* PACKAGE VALUE */}
+                {/* ================================================== */}
+
                 <div className="space-y-2">
+
                   <label
                     className={`block text-sm font-medium ${themeStyles.textPrimary}`}
                   >
                     Company Package Value{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-red-500">
+                      *
+                    </span>
                   </label>
+
                   <input
                     type="text"
                     name="packageValue"
-                    value={formData.packageValue}
-                    onChange={handleInputChange}
-                    placeholder="e.g., 12 LPA"
-                    required
-                    className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
+                    value={
+                      formData.packageValue
+                    }
+                    readOnly
+                    className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg ${themeStyles.inputText} opacity-80 cursor-not-allowed`}
                   />
+
                 </div>
-                {/* Number of Rounds */}
+
+                {/* ================================================== */}
+                {/* NUMBER OF ROUNDS */}
+                {/* ================================================== */}
+
                 <div className="space-y-2">
+
                   <label
                     className={`block text-sm font-medium ${themeStyles.textPrimary}`}
                   >
-                    Number of Rounds <span className="text-red-500">*</span>
+                    Number of Rounds{" "}
+                    <span className="text-red-500">
+                      *
+                    </span>
                   </label>
+
                   <input
                     type="number"
                     name="numberOfRounds"
-                    value={formData.numberOfRounds}
-                    onChange={handleInputChange}
+                    value={
+                      formData.numberOfRounds
+                    }
+                    onChange={
+                      handleInputChange
+                    }
                     placeholder="Enter number of rounds"
                     required
                     min="1"
                     className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
                   />
+
                 </div>
-                {/* Information of Rounds */}
+
+                {/* ================================================== */}
+                {/* INFORMATION OF ROUNDS */}
+                {/* ================================================== */}
+
                 <div className="space-y-2">
+
                   <label
                     className={`block text-sm font-medium ${themeStyles.textPrimary}`}
                   >
                     Information of Rounds{" "}
-                    <span className="text-red-500">*</span>
+                    <span className="text-red-500">
+                      *
+                    </span>
                   </label>
+
                   <textarea
                     name="roundsInfo"
-                    value={formData.roundsInfo}
-                    onChange={handleInputChange}
+                    value={
+                      formData.roundsInfo
+                    }
+                    onChange={
+                      handleInputChange
+                    }
                     placeholder="Describe each round (e.g., Round 1: Online test, Round 2: Technical interview...)"
                     required
                     rows={4}
                     className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all resize-none`}
                   />
+
                 </div>
-                {/* Job Profile */}
+
+                {/* ================================================== */}
+                {/* JOB PROFILE */}
+                {/* ================================================== */}
+
                 <div className="space-y-2">
+
                   <label
                     className={`block text-sm font-medium ${themeStyles.textPrimary}`}
                   >
-                    Job Profile <span className="text-red-500">*</span>
+                    Job Profile{" "}
+                    <span className="text-red-500">
+                      *
+                    </span>
                   </label>
+
                   <input
                     type="text"
                     name="jobProfile"
-                    value={formData.jobProfile}
-                    onChange={handleInputChange}
-                    placeholder="e.g., Software Engineer, Data Analyst"
-                    required
-                    className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
+                    value={
+                      formData.jobProfile
+                    }
+                    readOnly
+                    className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg ${themeStyles.inputText} opacity-80 cursor-not-allowed`}
                   />
+
                 </div>
-                {/* Preparation */}
+
+                {/* ================================================== */}
+                {/* PREPARATION */}
+                {/* ================================================== */}
+
                 <div className="space-y-2">
+
                   <label
                     className={`block text-sm font-medium ${themeStyles.textPrimary}`}
                   >
-                    How did you prepare for the interview?{" "}
-                    <span className="text-red-500">*</span>
+                    How did you prepare for the
+                    interview?{" "}
+                    <span className="text-red-500">
+                      *
+                    </span>
                   </label>
+
                   <textarea
                     name="preparation"
-                    value={formData.preparation}
-                    onChange={handleInputChange}
+                    value={
+                      formData.preparation
+                    }
+                    onChange={
+                      handleInputChange
+                    }
                     placeholder="Share your preparation strategy, resources used, topics covered..."
                     required
                     rows={4}
                     className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all resize-none`}
                   />
+
                 </div>
-                {/* Rating */}
+
+                {/* ================================================== */}
+                {/* RATING */}
+                {/* ================================================== */}
+
                 <div className="space-y-3">
+
                   <label
                     className={`block text-sm font-medium ${themeStyles.textPrimary}`}
                   >
-                    Your Overall Rating <span className="text-red-500">*</span>
+                    Your Overall Rating{" "}
+                    <span className="text-red-500">
+                      *
+                    </span>
                   </label>
+
                   <div className="flex items-center gap-3">
-                    {[1, 2, 3, 4, 5].map((star) => (
-                      <Star
-                        key={star}
-                        size={36}
-                        className={`cursor-pointer transition-all hover:scale-110 ${
-                          rating >= star
-                            ? "text-yellow-400 fill-yellow-400"
-                            : `${themeStyles.textTertiary} hover:text-yellow-300`
-                        }`}
-                        onClick={() => setRating(star)}
-                      />
-                    ))}
+
+                    {[1, 2, 3, 4, 5].map(
+                      (star) => (
+                        <Star
+                          key={star}
+                          size={36}
+                          className={`cursor-pointer transition-all hover:scale-110 ${
+                            rating >= star
+                              ? "text-yellow-400 fill-yellow-400"
+                              : `${themeStyles.textTertiary} hover:text-yellow-300`
+                          }`}
+                          onClick={() =>
+                            setRating(star)
+                          }
+                        />
+                      )
+                    )}
+
                     {rating > 0 && (
                       <span
                         className={`ml-2 text-sm font-medium ${themeStyles.textSecondary}`}
@@ -567,19 +1020,28 @@ const PlacementFeedbackSystem = () => {
                         {rating} out of 5 stars
                       </span>
                     )}
+
                   </div>
                 </div>
-                {/* Submit Buttons */}
+
+                {/* ================================================== */}
+                {/* SUBMIT BUTTONS */}
+                {/* ================================================== */}
+
                 <div className="flex gap-3 pt-4">
+
                   <button
                     onClick={() => {
-                      setShowFeedbackForm(false);
+                      setShowFeedbackForm(
+                        false
+                      );
                       resetForm();
                     }}
                     className={`flex-1 inline-flex items-center justify-center px-4 py-3 text-sm rounded-lg border-2 ${themeStyles.buttonBorder} ${themeStyles.buttonBg} ${themeStyles.buttonHover} ${themeStyles.textPrimary} font-medium transition-all`}
                   >
                     Cancel
                   </button>
+
                   <button
                     onClick={handleSubmit}
                     disabled={rating === 0}
@@ -591,7 +1053,9 @@ const PlacementFeedbackSystem = () => {
                   >
                     Submit Feedback
                   </button>
+
                 </div>
+
               </div>
             </div>
           </div>

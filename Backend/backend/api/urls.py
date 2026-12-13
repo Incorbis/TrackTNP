@@ -6,34 +6,63 @@ from api.views import (
     CertificationViewSet,
     OfferLetterViewSet,
     CompanyViewSet,
+    NotificationViewSet,
+    StudentCompanyDriveViewSet,
 )
+
 
 router = DefaultRouter()
 
+
 router.register(
-    r'internships',
+    r"internships",
     InternshipViewSet,
-    basename='internship'
+    basename="internship",
 )
 
+
 router.register(
-    r'certifications',
+    r"certifications",
     CertificationViewSet,
-    basename='certification'
+    basename="certification",
 )
 
+
 router.register(
-    r'offer-letters',
+    r"offer-letters",
     OfferLetterViewSet,
-    basename='offerletter'
+    basename="offerletter",
 )
 
+
 router.register(
-    r'companies',
+    r"companies",
     CompanyViewSet,
-    basename='company'
+    basename="company",
 )
+
+
+router.register(
+    r"notifications",
+    NotificationViewSet,
+    basename="notification",
+)
+
+
+# ============================================================
+# STUDENT COMPANY DRIVES
+# ============================================================
+
+router.register(
+    r"student/company-drives",
+    StudentCompanyDriveViewSet,
+    basename="student-company-drive",
+)
+
 
 urlpatterns = [
-    path('', include(router.urls)),
+    path(
+        "",
+        include(router.urls),
+    ),
 ]
