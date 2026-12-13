@@ -19,6 +19,7 @@ class CompanyFileSerializer(serializers.ModelSerializer):
 class CompanySerializer(serializers.ModelSerializer):
     """
     Full serializer used by CompanyManager.jsx.
+
     Files are uploaded separately through:
         /companies/<id>/upload-file/
     """
@@ -44,7 +45,6 @@ class CompanySerializer(serializers.ModelSerializer):
         2. Negative integer values.
         """
 
-        # Handles both CREATE and UPDATE operations.
         date = attrs.get(
             "date",
             getattr(self.instance, "date", None)
@@ -55,7 +55,6 @@ class CompanySerializer(serializers.ModelSerializer):
             getattr(self.instance, "reg_end_date", None)
         )
 
-        # Registration date validation.
         if date and reg_end_date:
             if reg_end_date < date:
                 raise serializers.ValidationError(
@@ -65,7 +64,6 @@ class CompanySerializer(serializers.ModelSerializer):
                     }
                 )
 
-        # Fields which should never be negative.
         integer_fields = [
             "job_openings",
 
@@ -97,7 +95,6 @@ class CompanySerializer(serializers.ModelSerializer):
                 getattr(self.instance, field, None)
             )
 
-            # Ignore empty values.
             if value is None:
                 continue
 
@@ -132,6 +129,76 @@ class CompanyListSerializer(serializers.ModelSerializer):
             "total_selected",
             "registration_status",
             "drive_completed",
+        ]
+
+
+class StudentCompanyDriveSerializer(serializers.ModelSerializer):
+    """
+    Serializer used on the student dashboard.
+
+    Returns company drive information including
+    eligibility criteria and uploaded company files.
+    """
+
+    files = CompanyFileSerializer(
+        many=True,
+        read_only=True
+    )
+
+    class Meta:
+        model = Company
+        fields = [
+            "id",
+
+            # Company information
+            "company_name",
+            "company_related_info",
+            "company_type",
+            "drive_type",
+            "job_profile",
+            "job_openings",
+
+            # Drive dates
+            "date",
+            "month",
+            "year",
+            "reg_end_date",
+            "registration_time",
+
+            # Eligibility
+            "recruitment_method",
+            "placed_below",
+            "eligible_batch_years",
+            "eligible_branches",
+            "eligible_colleges",
+            "ssc_criteria",
+            "hsc_criteria",
+            "cgpa_criteria",
+            "backlog_criteria",
+
+            # Compensation
+            "salary_offered",
+            "internship_stipend",
+            "company_bond",
+            "venue",
+
+            # Registration / status
+            "resume_required",
+            "registration_status",
+            "drive_completed",
+
+            # Uploaded files
+            "files",
+
+            # Timestamps
+            "created_at",
+            "updated_at",
+        ]
+
+        read_only_fields = [
+            "id",
+            "created_at",
+            "updated_at",
         ]
 
 
