@@ -6,6 +6,9 @@ from api.views import (
     CertificationViewSet,
     OfferLetterViewSet,
     CompanyViewSet,
+    VolunteerViewSet,
+    StaffViewSet,
+    CalendarEventViewSet
     NotificationViewSet,
     StudentCompanyDriveViewSet,
 )
@@ -58,6 +61,18 @@ router.register(
     StudentCompanyDriveViewSet,
     basename="student-company-drive",
 )
+router.register(
+    r'volunteers',
+    VolunteerViewSet,
+    basename='volunteer'
+)
+
+router.register(
+    r'staff',
+    StaffViewSet,
+    basename='staff'
+)
+router.register(r'events', CalendarEventViewSet, basename='calendarevent')
 
 
 urlpatterns = [
