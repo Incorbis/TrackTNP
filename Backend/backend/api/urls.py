@@ -8,7 +8,7 @@ from api.views import (
     CompanyViewSet,
     VolunteerViewSet,
     StaffViewSet,
-    CalendarEventViewSet
+    CalendarEventViewSet,
     NotificationViewSet,
     StudentCompanyDriveViewSet,
 )
