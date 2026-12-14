@@ -75,6 +75,12 @@ export default function AuthApp() {
       storage.setItem("userRole", data.user.role);
       storage.setItem("user", JSON.stringify(data.user));
 
+      // Students who haven't completed their profile go to first-time login
+      if (data.user.role === "student" && !data.user.is_verified) {
+        navigateTo("/firstlogin");
+        return;
+      }
+
       const dashboardByRole = {
         student: "/studentdashboard",
         volunteer: "/volunteerdashboard",

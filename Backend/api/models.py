@@ -226,7 +226,7 @@ class SemesterResult(models.Model):
 class CodingPlatform(models.Model):
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='coding_platforms')
     platform_name = models.CharField(max_length=100)
-    profile_url = models.URLField()
+    profile_url = models.URLField(blank=True)
     rating = models.CharField(max_length=50, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

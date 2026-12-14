@@ -238,3 +238,143 @@ class StudentAdminDetailSerializer(StudentAdminListSerializer):
             "coding_platforms", "achievements", "internships", "certifications",
             "projects", "offer_letters",
         ]
+
+
+# ---------------------------------------------------------------------------
+# Student self-profile update (first-time login)
+# ---------------------------------------------------------------------------
+
+class PastQualificationSelfSerializer(serializers.ModelSerializer):
+    board = serializers.CharField(required=False, allow_blank=True)
+
+    class Meta:
+        model = PastQualification
+        fields = [
+            "qualification_type", "board", "passing_year",
+            "institution_name", "city", "district", "state", "percentage",
+        ]
+
+
+class SemesterResultSelfSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = SemesterResult
+        fields = ["semester", "sgpa"]
+
+
+class CodingPlatformSelfSerializer(serializers.ModelSerializer):
+    profile_url = serializers.CharField(required=False, allow_blank=True)
+
+    class Meta:
+        model = CodingPlatform
+        fields = ["platform_name", "profile_url"]
+
+
+class AchievementSelfSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Achievement
+        fields = ["achievement_type", "description"]
+
+
+class StudentFirstLoginSerializer(serializers.ModelSerializer):
+    """
+    Student-facing serializer for the first-time profile completion form.
+    Accepts nested qualifications, semester results, coding platforms, and
+    achievements. On successful save it sets is_verified = True.
+    """
+    qualifications = PastQualificationSelfSerializer(many=True, required=False)
+    semester_results = SemesterResultSelfSerializer(many=True, required=False)
+    coding_platforms = CodingPlatformSelfSerializer(many=True, required=False)
+    achievements = AchievementSelfSerializer(many=True, required=False)
+
+    # linkedin is a URLField on the model but we accept any string here
+    # so students can type with or without https://
+    linkedin = serializers.CharField(required=False, allow_blank=True)
+
+    class Meta:
+        model = Student
+        fields = [
+            # personal
+            "first_name", "middle_name", "last_name",
+            "gender", "date_of_birth",
+            "student_mobile", "parent_mobile",
+            "student_email", "personal_email", "parent_email",
+            "linkedin", "aadhar_no",
+            # address / academic extras
+            "home_town", "home_state",
+            "university_reg_no", "roll_no", "division", "honours",
+            "live_backlogs", "dead_backlogs", "years_down",
+            # nested
+            "qualifications", "semester_results",
+            "coding_platforms", "achievements",
+        ]
+
+    # ---- field-level validators ----
+
+    def validate_student_mobile(self, value):
+        return normalize_phone_number(value)
+
+    def validate_parent_mobile(self, value):
+        if value:
+            return normalize_phone_number(value)
+        return value
+
+    # ---- create nested objects ----
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        qualifications_data = validated_data.pop("qualifications", None)
+        semester_results_data = validated_data.pop("semester_results", None)
+        coding_platforms_data = validated_data.pop("coding_platforms", None)
+        achievements_data = validated_data.pop("achievements", None)
+
+        # Update the Student scalar fields
+        for attr, value in validated_data.items():
+            setattr(instance, attr, value)
+        instance.is_verified = True
+        instance.save()
+
+        # Sync qualifications (upsert by qualification_type)
+        if qualifications_data is not None:
+            for qual in qualifications_data:
+                PastQualification.objects.update_or_create(
+                    student=instance,
+                    qualification_type=qual["qualification_type"],
+                    defaults={k: v for k, v in qual.items() if k != "qualification_type"},
+                )
+
+        # Sync semester results (upsert by semester)
+        if semester_results_data is not None:
+            for result in semester_results_data:
+                SemesterResult.objects.update_or_create(
+                    student=instance,
+                    semester=result["semester"],
+                    defaults={"sgpa": result["sgpa"]},
+                )
+
+        # Sync coding platforms (upsert by platform_name)
+        if coding_platforms_data is not None:
+            for cp in coding_platforms_data:
+                if cp.get("profile_url"):
+                    CodingPlatform.objects.update_or_create(
+                        student=instance,
+                        platform_name=cp["platform_name"],
+                        defaults={"profile_url": cp["profile_url"]},
+                    )
+
+        # Upsert achievements by type (replace existing description)
+        if achievements_data is not None:
+            for ach in achievements_data:
+                if ach.get("description", "").strip():
+                    Achievement.objects.update_or_create(
+                        student=instance,
+                        achievement_type=ach["achievement_type"],
+                        defaults={"description": ach["description"]},
+                    )
+
+        # Also keep User name in sync
+        user = instance.user
+        user.first_name = instance.first_name
+        user.last_name = instance.last_name
+        user.save(update_fields=["first_name", "last_name"])
+
+        return instance

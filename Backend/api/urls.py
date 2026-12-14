@@ -20,6 +20,7 @@ from rest_framework_simplejwt.views import TokenRefreshView
 from api.views.volunteer_views import VolunteerSelfView
 from api.views.org_views import CollegeViewSet, DepartmentViewSet
 from api.views.admin_student_views import AdminStudentViewSet
+from api.views.student_views import StudentProfileCompleteView
 
 
 router = DefaultRouter()
@@ -99,6 +100,7 @@ urlpatterns = [
     path("auth/refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("volunteer/me/", VolunteerSelfView.as_view(), name="volunteer-self"),
+    path("students/complete-profile/", StudentProfileCompleteView.as_view(), name="student-complete-profile"),
     path(
         "",
         include(router.urls),

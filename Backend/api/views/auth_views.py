@@ -1,4 +1,5 @@
 from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth.models import update_last_login
 from api.models import Staff
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -54,7 +55,19 @@ class LoginView(APIView):
                 status=status.HTTP_401_UNAUTHORIZED,
             )
 
+        # Explicitly update last_login — authenticate() alone does not do this;
+        # only django.contrib.auth.login() fires the user_logged_in signal.
+        update_last_login(None, user)
+
         refresh = RefreshToken.for_user(user)
+
+        # Determine whether this student has completed their profile
+        is_verified = False
+        if user.role == "student":
+            from api.models import Student
+            student = Student.objects.filter(user=user).first()
+            is_verified = bool(student and student.is_verified)
+
         return Response(
             {
                 "access": str(refresh.access_token),
@@ -64,6 +77,7 @@ class LoginView(APIView):
                     "email": user.email,
                     "name": user.get_full_name() or user.username,
                     "role": user.role,
+                    "is_verified": is_verified,
                 },
             },
             status=status.HTTP_200_OK,

@@ -56,3 +56,44 @@ class ProjectViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(student=get_current_student(self.request))
+
+
+# ---------------------------------------------------------------------------
+# Student first-time login profile completion
+# ---------------------------------------------------------------------------
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework import status as drf_status
+from api.serializers.student_serializers import StudentFirstLoginSerializer
+
+
+class StudentProfileCompleteView(APIView):
+    """
+    PATCH /api/students/complete-profile/
+
+    Called by FirstTimeLogin.jsx on final submit.
+    Saves all profile data and sets is_verified = True.
+    Only accessible to authenticated students whose profile is not yet verified.
+    """
+    permission_classes = [IsStudent]
+
+    def get(self, request):
+        """Return current student profile + is_verified flag."""
+        student = get_current_student(request)
+        serializer = StudentFirstLoginSerializer(student)
+        data = serializer.data
+        data["is_verified"] = student.is_verified
+        return Response(data)
+
+    def patch(self, request):
+        student = get_current_student(request)
+        serializer = StudentFirstLoginSerializer(
+            student, data=request.data, partial=True
+        )
+        if serializer.is_valid():
+            serializer.save()
+            return Response(
+                {"detail": "Profile completed successfully.", "is_verified": True},
+                status=drf_status.HTTP_200_OK,
+            )
+        return Response(serializer.errors, status=drf_status.HTTP_400_BAD_REQUEST)

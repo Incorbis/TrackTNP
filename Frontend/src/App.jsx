@@ -111,7 +111,7 @@ function App() {
       <Route path="/services" element={<ServicesPage />} />
       <Route path="/aboutus" element={<Aboutus />} />
 
-      <Route path="/firstlogin" element={<ProtectedRoute><FirstLogin /></ProtectedRoute>} />
+      <Route path="/firstlogin" element={<ProtectedRoute allowedRoles={["student"]}><FirstLogin /></ProtectedRoute>} />
 
       <Route path="/volunteerdashboard" element={<ProtectedRoute allowedRoles={["volunteer"]}><VolunteerDashboard /></ProtectedRoute>}>
         <Route path="" element={<VolunteerOverview />} />
