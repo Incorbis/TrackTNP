@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   Building2,
   Users,
@@ -15,6 +15,8 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useTheme } from '../../../Utils/context/ThemeContext';
+import { useNavigate } from "react-router-dom";
+import { fetchVolunteerProfile } from "../../../Utils/api/volunteerApi";
 
 // Add Urbanist font
 const style = document.createElement("style");
@@ -57,6 +59,7 @@ const Badge = ({ children, variant = "default", className = "", theme, ...props 
 
 const VolunteerOverview = () => {
   const {theme} = useTheme();
+  const navigate = useNavigate();
   const isDarkTheme = theme === "dark";
 
   const themeStyles = isDarkTheme
@@ -109,96 +112,72 @@ const VolunteerOverview = () => {
         progressFill: "bg-blue-600",
       };
 
-  const [upcomingDrives] = useState([
-    {
-      id: 1,
-      companyName: "Google",
-      role: "Software Engineer",
-      driveDate: "2024-02-15",
-      location: "Main Auditorium",
-      mode: "Offline",
-      status: "upcoming",
-      totalRegistered: 245,
-      myRole: "Registration Desk",
-    },
-    {
-      id: 2,
-      companyName: "Microsoft",
-      role: "SDE-1",
-      driveDate: "2024-01-28",
-      location: "Building A, Room 301",
-      mode: "Offline",
-      status: "ongoing",
-      totalRegistered: 312,
-      myRole: "Student Coordination",
-    },
-    {
-      id: 3,
-      companyName: "Amazon",
-      role: "Software Development Engineer",
-      driveDate: "2024-02-20",
-      location: "Online",
-      mode: "Online",
-      status: "upcoming",
-      totalRegistered: 289,
-      myRole: "Technical Support",
-    },
-  ]);
+  const [volunteerProfile, setVolunteerProfile] = useState(null);
+  const [loadError, setLoadError] = useState("");
+  const [loading, setLoading] = useState(true);
 
-  const [recentNotifications] = useState([
-    {
-      id: 1,
-      title: "New Drive Assignment",
-      message: "You've been assigned to the Google campus drive",
-      time: "2 hours ago",
-      isRead: false,
-    },
-    {
-      id: 2,
-      title: "Volunteer Meeting",
-      message: "Monthly coordination meeting tomorrow at 10 AM",
-      time: "5 hours ago",
-      isRead: false,
-    },
-    {
-      id: 3,
-      title: "Task Completed",
-      message: "Microsoft drive attendance successfully submitted",
-      time: "1 day ago",
-      isRead: true,
-    },
-  ]);
+  useEffect(() => {
+    let active = true;
+    fetchVolunteerProfile()
+      .then((profile) => { if (active) setVolunteerProfile(profile); })
+      .catch((error) => {
+        if (active) setLoadError(error.response?.data?.detail || error.message || "Could not load your assigned drives.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
 
-  const [volunteerHistory] = useState([
-    {
-      id: 1,
-      companyName: "Tech Corp",
-      driveDate: "2024-01-10",
-      studentsAttended: 180,
-    },
-    {
-      id: 2,
-      companyName: "Innovation Labs",
-      driveDate: "2023-12-15",
-      studentsAttended: 220,
-    },
-    {
-      id: 3,
-      companyName: "DataSoft Inc",
-      driveDate: "2023-11-20",
-      studentsAttended: 195,
-    },
-  ]);
+  // Multi-drive support: consume the full assigned_drives list, falling
+  // back to the legacy single-drive key while UI surfaces migrate.
+  const assignedDrives = volunteerProfile
+    ? Array.isArray(volunteerProfile.assigned_drives) &&
+      volunteerProfile.assigned_drives.length > 0
+      ? volunteerProfile.assigned_drives
+      : volunteerProfile.assigned_drive
+      ? [volunteerProfile.assigned_drive]
+      : []
+    : [];
+
+  const driveStatusOf = (drive) => {
+    if (drive.drive_completed) return "completed";
+    const driveDate = drive.date ? new Date(drive.date) : null;
+    if (driveDate && driveDate.getTime() > Date.now()) return "upcoming";
+    return "ongoing";
+  };
+
+  const upcomingDrives = assignedDrives.map((drive) => ({
+    id: drive.id,
+    companyName: drive.company_name,
+    role: drive.job_profile || drive.drive_type || "Placement drive",
+    driveDate: drive.date,
+    location: drive.venue || "Not specified",
+    mode: drive.venue?.toLowerCase() === "online" ? "Online" : "Offline",
+    status: driveStatusOf(drive),
+    totalRegistered: drive.total_registered,
+    myRole: volunteerProfile.drive_name || "Assigned volunteer",
+  }));
+  const recentNotifications = [];
+  const volunteerHistory = assignedDrives
+    .filter((drive) => drive.drive_completed)
+    .map((drive) => ({
+      id: drive.id,
+      companyName: drive.company_name,
+      driveDate: drive.date,
+      studentsAttended: drive.candidates_present,
+    }));
 
   const stats = useMemo(() => {
     return {
       totalDrives: upcomingDrives.length,
       upcomingCount: upcomingDrives.filter((d) => d.status === "upcoming").length,
       completedDrives: volunteerHistory.length,
-      totalStudentsHelped: volunteerHistory.reduce((acc, d) => acc + d.studentsAttended, 0),
+      totalStudentsHelped: assignedDrives.reduce(
+        (sum, drive) => sum + (drive.candidates_present || 0),
+        0
+      ),
       unreadNotifications: recentNotifications.filter((n) => !n.isRead).length,
     };
-  }, [upcomingDrives, volunteerHistory, recentNotifications]);
+  }, [upcomingDrives, volunteerHistory, recentNotifications, assignedDrives]);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -229,13 +208,14 @@ const VolunteerOverview = () => {
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
           <div>
             <h1 className={`text-2xl sm:text-3xl font-bold ${themeStyles.textPrimary}`}>
-              Welcome Back, Volunteer! 👋
+              Welcome Back, {volunteerProfile?.name || "Volunteer"}! 👋
             </h1>
             <p className={`mt-2 text-sm sm:text-base ${themeStyles.textSecondary}`}>
               Here's an overview of your volunteering activities
             </p>
           </div>
         </div>
+        {loadError && <p className="text-sm text-red-600" role="alert">{loadError}</p>}
 
         {/* Statistics Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -353,6 +333,7 @@ const VolunteerOverview = () => {
                     Your Upcoming Drives
                   </h2>
                   <button
+                    onClick={() => navigate("/volunteerdashboard/company")}
                     className={`text-sm ${themeStyles.textSecondary} hover:${themeStyles.textPrimary} flex items-center gap-1 transition-colors`}
                   >
                     View All
@@ -361,6 +342,10 @@ const VolunteerOverview = () => {
                 </div>
 
                 <div className="space-y-4">
+                  {loading && <p className={themeStyles.textSecondary}>Loading assigned drives…</p>}
+                  {!loading && !loadError && upcomingDrives.length === 0 && (
+                    <p className={themeStyles.textSecondary}>No drives are currently assigned to your account.</p>
+                  )}
                   {upcomingDrives.slice(0, 3).map((drive) => (
                     <div
                       key={drive.id}
@@ -443,6 +428,9 @@ const VolunteerOverview = () => {
                 </div>
 
                 <div className="space-y-3">
+                  {recentNotifications.length === 0 && (
+                    <p className={themeStyles.textSecondary}>No notifications are available.</p>
+                  )}
                   {recentNotifications.map((notification) => (
                     <div
                       key={notification.id}
@@ -489,6 +477,7 @@ const VolunteerOverview = () => {
                 </div>
 
                 <button
+                  onClick={() => navigate("/volunteerdashboard/notification")}
                   className={`w-full mt-4 text-sm ${themeStyles.textSecondary} hover:${themeStyles.textPrimary} flex items-center justify-center gap-1 transition-colors`}
                 >
                   View All Notifications
@@ -507,6 +496,7 @@ const VolunteerOverview = () => {
             <div className="flex items-center justify-between mb-6">
               <h2 className={`text-xl font-bold ${themeStyles.textPrimary}`}>Recent Activity</h2>
               <button
+                onClick={() => navigate("/volunteerdashboard/history")}
                 className={`text-sm ${themeStyles.textSecondary} hover:${themeStyles.textPrimary} flex items-center gap-1 transition-colors`}
               >
                 View History
@@ -515,6 +505,11 @@ const VolunteerOverview = () => {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {!loading && volunteerHistory.length === 0 && (
+                <p className={`text-sm ${themeStyles.textSecondary} md:col-span-3`}>
+                  No completed drive assignments are recorded yet.
+                </p>
+              )}
               {volunteerHistory.map((drive) => (
                 <div
                   key={drive.id}

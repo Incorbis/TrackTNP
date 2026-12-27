@@ -23,6 +23,8 @@ import {
     History,
 } from "lucide-react";
 import { useTheme } from "../../Utils/context/ThemeContext";
+import { useAuth } from "../../Utils/context/AuthContext";
+import { performLogout } from "../../Utils/api/authApi";
 
 const Dashboard = () => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -31,6 +33,7 @@ const Dashboard = () => {
     const location = useLocation();
     const navigate = useNavigate();
     const { theme, toggleTheme } = useTheme();
+    const { user, logout } = useAuth();
     const isDarkTheme = theme === "dark";
 
     // Import your logos
@@ -183,7 +186,7 @@ const Dashboard = () => {
 
     const handleLogout = () => {
         setShowLogoutModal(false);
-        navigate("/login");
+        performLogout(logout, navigate);
     };
 
     const SubMenu = ({ item, sidebarExpanded, themeStyles }) => {
@@ -473,12 +476,12 @@ const Dashboard = () => {
                                     <p
                                         className={`text-sm font-medium ${themeStyles.topBarUserText}`}
                                     >
-                                        User Name
+                                        {user?.name || user?.email || "User"}
                                     </p>
                                     <p
                                         className={`text-xs ${themeStyles.topBarUserTextSecondary}`}
                                     >
-                                        user@internhub.com
+                                        {user?.email || ""}
                                     </p>
                                 </div>
                                 <button

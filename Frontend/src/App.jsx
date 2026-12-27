@@ -1,6 +1,7 @@
 import React from "react";
-import { BrowserRouter as Router, Route, Routes } from "react-router-dom";
-import { useState, useEffect } from "react";
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useEffect } from "react";
+import { useAuth } from "./Utils/context/AuthContext";
 
 import MainPage from "./Pages/MainPage/main";
 import AuthApp from "./Pages/LoginSection/Auth";
@@ -79,9 +80,15 @@ function App() {
     }
   }, []);
 
-  useEffect(() => {
-    fetch("http://127.0.0.1:8000/api/hello/").then((res) => res.json());
-  }, []);
+  const { user } = useAuth();
+
+  const ProtectedRoute = ({ allowedRoles, children }) => {
+    if (!user) return <Navigate to="/login" replace />;
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
+      return <Navigate to="/" replace />;
+    }
+    return children;
+  };
 
   return (
     <Routes>
@@ -95,9 +102,9 @@ function App() {
       <Route path="/services" element={<ServicesPage />} />
       <Route path="/aboutus" element={<Aboutus />} />
 
-      <Route path="/firstlogin" element={<FirstLogin />} />
+      <Route path="/firstlogin" element={<ProtectedRoute allowedRoles={["student"]}><FirstLogin /></ProtectedRoute>} />
 
-      <Route path="/volunteerdashboard" element={<VolunteerDashboard />}>
+      <Route path="/volunteerdashboard" element={<ProtectedRoute allowedRoles={["volunteer"]}><VolunteerDashboard /></ProtectedRoute>}>
         <Route path="" element={<VolunteerOverview />} />
         <Route path="settings" element={<VolunteerSetting />} />
         <Route path="history" element={<HistoryPageVolunteer />} />
@@ -106,7 +113,7 @@ function App() {
         <Route path="notification" element={<Notification />} />
       </Route>
 
-      <Route path="/admindashboard" element={<AdminDash />}>
+      <Route path="/admindashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDash /></ProtectedRoute>}>
         <Route path="" element={<Overview />} />
         <Route path="settings" element={<Settings />} />
         <Route path="calender" element={<Calendar />} />
@@ -123,7 +130,7 @@ function App() {
 
       <Route
         path="/collegecoordinatordashboard"
-        element={<CollegeCoordinatorDash />}
+        element={<ProtectedRoute allowedRoles={["college_coordinator"]}><CollegeCoordinatorDash /></ProtectedRoute>}
       >
         <Route path="" element={<CoordinatorOverview />} />
 
@@ -137,7 +144,7 @@ function App() {
 
       <Route
         path="/departmentcoordinatordashboard"
-        element={<DepartmentDashboard />}
+        element={<ProtectedRoute allowedRoles={["department_coordinator"]}><DepartmentDashboard /></ProtectedRoute>}
       >
         <Route path="" element={<DepartmentOverview />} />
         <Route path="company" element={<DepartmentCompany />} />
@@ -149,7 +156,7 @@ function App() {
         <Route path="notifications" element={<DepartmentNotification />} />
       </Route>
 
-      <Route path="/studentdashboard" element={<StudentDash />}>
+      <Route path="/studentdashboard" element={<ProtectedRoute allowedRoles={["student"]}><StudentDash /></ProtectedRoute>}>
         <Route path="" element={<StudentOverview />} />
 
         <Route

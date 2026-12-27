@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   Building2,
   Calendar,
@@ -8,6 +8,7 @@ import {
   Clock,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext"; // ✅ SAME AS NOTIFICATIONS
+import { fetchVolunteerProfile } from "../../../Utils/api/volunteerApi";
 
 // Add Urbanist font
 const style = document.createElement("style");
@@ -55,24 +56,31 @@ const HistoryPageVolunteer = () => {
         emptyStateIcon: "text-slate-400",
       };
 
-  const [volunteerHistory] = useState([
-    {
-      id: 1,
-      companyName: "Tech Corp Solutions",
-      driveDate: "2024-09-15",
-      venue: "Online",
-      mode: "Online",
-      myRole: "Registration Desk",
-    },
-    {
-      id: 2,
-      companyName: "Innovation Labs",
-      driveDate: "2024-08-28",
-      venue: "Auditorium Block A",
-      mode: "Offline",
-      myRole: "Student Coordination",
-    },
-  ]);
+  const [volunteerProfile, setVolunteerProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetchVolunteerProfile()
+      .then((profile) => { if (active) setVolunteerProfile(profile); })
+      .catch((error) => {
+        if (active) setLoadError(error.response?.data?.detail || error.message || "Could not load volunteer history.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const volunteerHistory = (volunteerProfile?.assigned_drives || [])
+    .filter((drive) => drive.drive_completed)
+    .map((drive) => ({
+      id: drive.id,
+      companyName: drive.company_name,
+      driveDate: drive.date,
+      venue: drive.venue || "Not specified",
+      mode: drive.venue?.toLowerCase() === "online" ? "Online" : "Offline",
+      myRole: "Assigned volunteer",
+    }));
 
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -91,8 +99,9 @@ const HistoryPageVolunteer = () => {
             My Volunteer History
           </h1>
           <p className={theme.textSecondary}>
-            Drives you've volunteered for
+            Completed assignments attached to your volunteer account
           </p>
+          {loadError && <p className="mt-2 text-sm text-red-600" role="alert">{loadError}</p>}
         </div>
 
         {/* Main Card */}
@@ -113,6 +122,12 @@ const HistoryPageVolunteer = () => {
 
           {/* List */}
           <div className={`divide-y ${theme.cardBorder}`}>
+            {loading && <p className={`p-6 ${theme.textSecondary}`}>Loading volunteer history…</p>}
+            {!loading && !loadError && filteredHistory.length === 0 && (
+              <p className={`p-6 ${theme.textSecondary}`}>
+                No completed drive assignment is recorded yet.
+              </p>
+            )}
             {filteredHistory.map(drive => (
               <div key={drive.id} className={`p-6 ${theme.cardHoverShadow}`}>
                 <div className="flex gap-4">

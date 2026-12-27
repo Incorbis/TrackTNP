@@ -1,13 +1,18 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Upload, User, Sun, Moon, ChevronLeft, ChevronRight, UserCircle, FileText, GraduationCap, Award, Briefcase, Code } from "lucide-react";
+import { apiClient } from "../Utils/api/client";
+import { useAuth } from "../Utils/context/AuthContext";
+import { uploadStudentProfileImage } from "../Utils/api/studentOverviewApi";
 
 const FirstTimeLogin = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [profileImage, setProfileImage] = useState(null);
+  const [profileImageFile, setProfileImageFile] = useState(null);
   const [qualificationType, setQualificationType] = useState("hsc");
   const [theme, setTheme] = useState("light");
   const navigateTo = useNavigate();
+  const { markVerified } = useAuth();
 
   const totalSteps = 6;
   const isDarkTheme = theme === "dark";
@@ -150,6 +155,7 @@ const FirstTimeLogin = () => {
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
+      setProfileImageFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setProfileImage(reader.result);
@@ -159,6 +165,8 @@ const FirstTimeLogin = () => {
   };
 
   const [errors, setErrors] = useState({});
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
 
   const validateStep = (step) => {
     const newErrors = {};
@@ -256,7 +264,7 @@ const FirstTimeLogin = () => {
         } else if (isNaN(activeQual.percentage) || activeQual.percentage < 0 || activeQual.percentage > 100) {
           newErrors.percentage = "Please enter a valid percentage (0-100)";
         }
-        const schoolKey = qualificationType === "hsc" || qualificationType === "ssc" ? "schoolName" : "collegeName";
+        const schoolKey = "collegeName";
         if (!activeQual[schoolKey] || activeQual[schoolKey] === "") {
           newErrors[schoolKey] = `${schoolKey === "schoolName" ? "School" : "College"} name is required`;
         }
@@ -311,18 +319,177 @@ const FirstTimeLogin = () => {
     }
   };
 
-  const handleSubmit = () => {
-    // Validate step 6 before submitting
-    if (validateStep(6)) {
-      navigateTo("/studentdashboard");
-      console.log("Form Data:", {
-        profileData,
-        personalInfo,
-        personalDetails,
-        pastQualifications,
-        academicDetails,
-        otherInfo,
+  const handleSubmit = async () => {
+    if (!validateStep(6)) return;
+
+    setIsSubmitting(true);
+    setSubmitError("");
+
+    try {
+      // ── Build qualifications array ──────────────────────────────────────
+      const qualifications = [];
+
+      // SSC — only include if at least school name or percentage is filled
+      const ssc = pastQualifications.ssc;
+      if (ssc.schoolName || ssc.percentage || ssc.passingYear) {
+        qualifications.push({
+          qualification_type: "ssc",
+          board: ssc.board || "",
+          passing_year: ssc.passingYear || "",
+          institution_name: ssc.schoolName || "",
+          percentage: ssc.percentage || "0",
+          city: "",
+          district: "",
+          state: "",
+        });
+      }
+
+      // HSC or Diploma based on the student's selection
+      const hsc = pastQualifications.hsc;
+      const diploma = pastQualifications.diploma;
+      if (qualificationType === "hsc" && (hsc.board || hsc.passingYear || hsc.collegeName)) {
+        qualifications.push({
+          qualification_type: "hsc",
+          board: hsc.board || "",
+          passing_year: hsc.passingYear || "",
+          institution_name: hsc.collegeName || "",
+          percentage: hsc.percentage || "0",
+          city: "",
+          district: "",
+          state: "",
+        });
+      } else if (qualificationType === "diploma" && (diploma.board || diploma.passingYear || diploma.collegeName)) {
+        qualifications.push({
+          qualification_type: "diploma",
+          board: diploma.board || "",
+          passing_year: diploma.passingYear || "",
+          institution_name: diploma.collegeName || "",
+          percentage: diploma.percentage || "0",
+          city: "",
+          district: "",
+          state: "",
+        });
+      }
+
+      // ── Build semester results array ────────────────────────────────────
+      const semMap = {
+        feSem1: "fe_sem1", feSem2: "fe_sem2",
+        seSem1: "se_sem1", seSem2: "se_sem2",
+        teSem1: "te_sem1", teSem2: "te_sem2",
+        beSem1: "be_sem1", beSem2: "be_sem2",
+      };
+      const semester_results = Object.entries(semMap)
+        .filter(([key]) => academicDetails[key]?.sgpa)
+        .map(([key, sem]) => ({
+          semester: sem,
+          sgpa: academicDetails[key].sgpa,
+        }));
+
+      // ── Build coding platforms array ────────────────────────────────────
+      const platformNameMap = {
+        codebes: "CodeBes",
+        github: "GitHub",
+        leetcode: "LeetCode",
+        codechef: "CodeChef",
+        hackerrank: "HackerRank",
+        gfg: "GeeksforGeeks",
+        codeforces: "Codeforces",
+        hackerearth: "HackerEarth",
+      };
+
+      const coding_platforms = Object.entries(otherInfo.codingPlatforms)
+        .filter(([, v]) => v.profile && v.profile.trim())
+        .map(([key, v]) => ({
+          platform_name: platformNameMap[key] || key,
+          profile_url: v.profile.trim(),
+        }));
+
+      // Add custom platforms
+      otherInfo.customPlatforms.forEach((p) => {
+        if (p.name && p.link && p.link.trim()) {
+          coding_platforms.push({ platform_name: p.name, profile_url: p.link.trim() });
+        }
       });
+
+      // ── Build achievements array ────────────────────────────────────────
+      const achievements = [];
+      if (otherInfo.technicalAchievements.trim()) {
+        achievements.push({
+          achievement_type: "technical",
+          description: otherInfo.technicalAchievements.trim(),
+        });
+      }
+      if (otherInfo.nonTechnicalAchievements.trim()) {
+        achievements.push({
+          achievement_type: "non_technical",
+          description: otherInfo.nonTechnicalAchievements.trim(),
+        });
+      }
+
+      // ── Assemble the full payload ───────────────────────────────────────
+      const payload = {
+        // personal details (step 3 is the canonical source)
+        first_name: personalDetails.firstName || personalInfo.firstName,
+        middle_name: personalDetails.middleName || "",
+        last_name: personalDetails.lastName || personalInfo.lastName,
+        gender: personalDetails.gender.toLowerCase(),
+        date_of_birth: personalDetails.dateOfBirth || null,
+        student_mobile: personalDetails.studentMobNo || personalInfo.phone,
+        parent_mobile: personalDetails.parentMobNo || "",
+        student_email: personalDetails.studentEmail || personalInfo.email,
+        personal_email: personalDetails.personalEmail || "",
+        parent_email: personalDetails.parentEmail || "",
+        linkedin: personalDetails.linkedin || "",
+        aadhar_no: personalDetails.aadharNo || "",
+        // academic info
+        university_reg_no: academicDetails.universityRegNo || "",
+        roll_no: academicDetails.rollNo || "",
+        division: academicDetails.division || "",
+        honours: academicDetails.honours || "",
+        live_backlogs: parseInt(academicDetails.liveBacklogs, 10) || 0,
+        dead_backlogs: parseInt(academicDetails.deadBacklogs, 10) || 0,
+        years_down: parseInt(academicDetails.yearsDown, 10) || 0,
+        // address derived from profileData.location when available
+        home_town: profileData.location || "",
+        home_state: "",
+        // nested
+        qualifications,
+        semester_results,
+        coding_platforms,
+        achievements,
+      };
+
+      await apiClient.patch("/students/complete-profile/", payload);
+
+      // Persist the profile photo (the wizard requires it but previously
+      // only kept a local base64 preview). Best-effort: a storage failure
+      // must not block profile completion.
+      if (profileImageFile) {
+        try {
+          await uploadStudentProfileImage(profileImageFile);
+        } catch (uploadErr) {
+          console.error("Profile image upload failed:", uploadErr);
+        }
+      }
+
+      // Update AuthContext so ProtectedRoute knows profile is complete
+      markVerified();
+
+      navigateTo("/studentdashboard");
+    } catch (err) {
+      const detail = err.response?.data?.detail;
+      const errors = err.response?.data;
+      if (detail) {
+        setSubmitError(detail);
+      } else if (errors && typeof errors === "object") {
+        // Show first field error
+        const firstMsg = Object.values(errors).flat()[0];
+        setSubmitError(typeof firstMsg === "string" ? firstMsg : "Failed to save profile. Please check your inputs.");
+      } else {
+        setSubmitError("Something went wrong. Please try again.");
+      }
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -843,7 +1010,7 @@ const FirstTimeLogin = () => {
                         })
                       }
                       className={`w-full px-4 py-3 border rounded-xl ${themeStyles.inputBg} ${errors.linkedin ? "border-red-500" : themeStyles.inputBorder} ${themeStyles.textPrimary} focus:outline-none focus:ring-2 ${themeStyles.inputFocus} transition-all`}
-                      placeholder="linkedin.com/in/yourprofile"
+                      placeholder="https://linkedin.com/in/yourprofile"
                     />
                     {errors.linkedin && <p className="text-red-500 text-sm font-medium mt-1">{errors.linkedin}</p>}
                   </div>
@@ -888,6 +1055,26 @@ const FirstTimeLogin = () => {
                     SSC (10th Standard) Details
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                    <div>
+                      <label className={`block text-sm font-semibold mb-2 ${themeStyles.textSecondary}`}>
+                        Board
+                      </label>
+                      <input
+                        type="text"
+                        value={pastQualifications.ssc.board}
+                        onChange={(e) =>
+                          setPastQualifications({
+                            ...pastQualifications,
+                            ssc: {
+                              ...pastQualifications.ssc,
+                              board: e.target.value,
+                            },
+                          })
+                        }
+                        className={`w-full px-4 py-3 border rounded-xl ${themeStyles.cardBg} ${themeStyles.inputBorder} ${themeStyles.textPrimary} focus:outline-none focus:ring-2 ${themeStyles.inputFocus} transition-all`}
+                        placeholder="e.g., Maharashtra State Board"
+                      />
+                    </div>
                     <div>
                       <label className={`block text-sm font-semibold mb-2 ${themeStyles.textSecondary}`}>
                         Passing Year
@@ -1456,14 +1643,25 @@ const FirstTimeLogin = () => {
                   </h3>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                     {Object.entries(otherInfo.codingPlatforms).map(
-                      ([key, platform]) => (
+                      ([key, platform]) => {
+                        const platformExamples = {
+                          github:      "https://github.com/username",
+                          leetcode:    "https://leetcode.com/u/username",
+                          codechef:    "https://www.codechef.com/users/username",
+                          hackerrank:  "https://www.hackerrank.com/profile/username",
+                          gfg:         "https://www.geeksforgeeks.org/user/username",
+                          codeforces:  "https://codeforces.com/profile/username",
+                          hackerearth: "https://www.hackerearth.com/@username",
+                          codebes:     "https://codebes.com/username",
+                        };
+                        return (
                         <div key={key}>
                           <label className={`block text-sm font-semibold mb-2 capitalize ${themeStyles.textSecondary}`}>
                             {key === "gfg" ? "GeeksforGeeks" : key}
                           </label>
                           <input
                             type="text"
-                            placeholder="Profile URL or Username"
+                            placeholder={platformExamples[key] || "https://platform.com/username"}
                             value={platform.profile}
                             onChange={(e) =>
                               setOtherInfo({
@@ -1477,7 +1675,8 @@ const FirstTimeLogin = () => {
                             className={`w-full px-4 py-3 border rounded-xl ${themeStyles.cardBg} ${themeStyles.inputBorder} ${themeStyles.textPrimary} focus:outline-none focus:ring-2 ${themeStyles.inputFocus} transition-all`}
                           />
                         </div>
-                      )
+                        );
+                      }
                     )}
                   </div>
                 </div>
@@ -1524,7 +1723,7 @@ const FirstTimeLogin = () => {
                             });
                           }}
                           className={`w-full px-4 py-3 border rounded-xl ${themeStyles.inputBg} ${themeStyles.inputBorder} ${themeStyles.textPrimary} focus:outline-none focus:ring-2 ${themeStyles.inputFocus} transition-all`}
-                          placeholder="Profile URL"
+                          placeholder="https://platform.com/username"
                         />
                       </div>
                     </div>
@@ -1535,36 +1734,42 @@ const FirstTimeLogin = () => {
           </div>
 
           {/* Navigation Buttons */}
-          <div className="flex justify-between items-center mt-8">
-            <button
-              onClick={handlePrevious}
-              disabled={currentStep === 1}
-              className={`px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 ${currentStep === 1
-                  ? "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
-                  : `${themeStyles.buttonSecondary} border hover:scale-105 ${themeStyles.textPrimary}`
-                }`}
-            >
-              <ChevronLeft className="w-5 h-5" />
-              Previous
-            </button>
-
-            {currentStep < totalSteps ? (
-              <button
-                onClick={handleNext}
-                className={`px-8 py-3 rounded-xl font-semibold transition-all hover:scale-105 ${themeStyles.buttonPrimary} text-white shadow-lg flex items-center gap-2`}
-              >
-                Next
-                <ChevronRight className="w-5 h-5" />
-              </button>
-            ) : (
-              <button
-                onClick={handleSubmit}
-                className="px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-xl font-semibold hover:from-green-700 hover:to-emerald-700 transition-all hover:scale-105 shadow-lg flex items-center gap-2"
-              >
-                Submit Profile
-                <ChevronRight className="w-5 h-5" />
-              </button>
+          <div className="mt-8">
+            {submitError && (
+              <p className="text-red-500 text-sm font-medium mb-4 text-center">{submitError}</p>
             )}
+            <div className="flex justify-between items-center">
+              <button
+                onClick={handlePrevious}
+                disabled={currentStep === 1 || isSubmitting}
+                className={`px-6 py-3 rounded-xl font-semibold transition-all flex items-center gap-2 ${currentStep === 1 || isSubmitting
+                    ? "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
+                    : `${themeStyles.buttonSecondary} border hover:scale-105 ${themeStyles.textPrimary}`
+                  }`}
+              >
+                <ChevronLeft className="w-5 h-5" />
+                Previous
+              </button>
+
+              {currentStep < totalSteps ? (
+                <button
+                  onClick={handleNext}
+                  className={`px-8 py-3 rounded-xl font-semibold transition-all hover:scale-105 ${themeStyles.buttonPrimary} text-white shadow-lg flex items-center gap-2`}
+                >
+                  Next
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+              ) : (
+                <button
+                  onClick={handleSubmit}
+                  disabled={isSubmitting}
+                  className={`px-8 py-3 bg-gradient-to-r from-green-600 to-emerald-600 text-white rounded-xl font-semibold transition-all shadow-lg flex items-center gap-2 ${isSubmitting ? "opacity-60 cursor-not-allowed" : "hover:from-green-700 hover:to-emerald-700 hover:scale-105"}`}
+                >
+                  {isSubmitting ? "Saving…" : "Submit Profile"}
+                  {!isSubmitting && <ChevronRight className="w-5 h-5" />}
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </div>

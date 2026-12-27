@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   Building2,
   Search,
@@ -15,6 +15,8 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { companyApi } from "../../../Utils/api/companyAPI";
+import { mapDriveApplication } from "../../../Utils/api/driveResults";
 
 // Add Urbanist font and custom animations
 if (typeof document !== "undefined") {
@@ -162,118 +164,46 @@ const ResultsPageVolunteer = () => {
 
   const themeStyles = isDarkTheme ? getDarkTheme() : getLightTheme();
 
-  // Sample drives data
-  const drives = [
-    { id: 1, name: "TCS – Jan 2025", company: "TCS", date: "Jan 2025" },
-    { id: 2, name: "Infosys – Feb 2025", company: "Infosys", date: "Feb 2025" },
-    { id: 3, name: "Wipro – Dec 2024", company: "Wipro", date: "Dec 2024" },
-    { id: 4, name: "Accenture – Jan 2025", company: "Accenture", date: "Jan 2025" },
-    { id: 5, name: "Cognizant – Feb 2025", company: "Cognizant", date: "Feb 2025" },
-  ];
+  const [drives, setDrives] = useState([]);
+  const [resultsData, setResultsData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
-  // Sample results data
-  const [resultsData] = useState([
-    {
-      id: 1,
-      studentName: "Rahul Sharma",
-      branch: "CS",
-      year: "2025",
-      company: "TCS",
-      result: "Selected",
-      offerLocation: "Mumbai",
-      package: "7.5",
-    },
-    {
-      id: 2,
-      studentName: "Priya Patel",
-      branch: "IT",
-      year: "2025",
-      company: "TCS",
-      result: "Selected",
-      offerLocation: "Bangalore",
-      package: "7.5",
-    },
-    {
-      id: 3,
-      studentName: "Amit Kumar",
-      branch: "ECE",
-      year: "2025",
-      company: "TCS",
-      result: "Rejected",
-      offerLocation: "-",
-      package: "-",
-    },
-    {
-      id: 4,
-      studentName: "Sneha Reddy",
-      branch: "CS",
-      year: "2025",
-      company: "TCS",
-      result: "Selected",
-      offerLocation: "-",
-      package: "-",
-    },
-    {
-      id: 5,
-      studentName: "Vikram Singh",
-      branch: "IT",
-      year: "2025",
-      company: "Infosys",
-      result: "Selected",
-      offerLocation: "Pune",
-      package: "8.0",
-    },
-    {
-      id: 6,
-      studentName: "Anjali Mehta",
-      branch: "CS",
-      year: "2025",
-      company: "Infosys",
-      result: "Selected",
-      offerLocation: "Hyderabad",
-      package: "8.0",
-    },
-    {
-      id: 7,
-      studentName: "Arjun Nair",
-      branch: "MECH",
-      year: "2026",
-      company: "Wipro",
-      result: "Rejected",
-      offerLocation: "-",
-      package: "-",
-    },
-    {
-      id: 8,
-      studentName: "Kavya Iyer",
-      branch: "ECE",
-      year: "2025",
-      company: "Wipro",
-      result: "Selected",
-      offerLocation: "-",
-      package: "-",
-    },
-    {
-      id: 9,
-      studentName: "Rohan Verma",
-      branch: "CS",
-      year: "2025",
-      company: "Accenture",
-      result: "Selected",
-      offerLocation: "Chennai",
-      package: "6.5",
-    },
-    {
-      id: 10,
-      studentName: "Pooja Das",
-      branch: "IT",
-      year: "2025",
-      company: "Cognizant",
-      result: "Selected",
-      offerLocation: "Kolkata",
-      package: "6.0",
-    },
-  ]);
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      companyApi.fetchDriveApplications(),
+      companyApi.fetchCompanies(),
+    ])
+      .then(([applications, companies]) => {
+        if (!active) return;
+        setResultsData(applications.map((application) => {
+          const item = mapDriveApplication(application);
+          return {
+            ...item,
+            studentName: item.name,
+            branch: item.department,
+            result: item.outcomeLabel,
+            package: item.package > 0 ? (item.package / 100000).toFixed(2) : "-",
+            offerLocation: item.venue || "-",
+          };
+        }));
+        setDrives(companies.map((company) => ({
+          id: company.id,
+          company: company.company_name,
+          name: company.company_name,
+        })));
+      })
+      .catch((error) => {
+        if (active) {
+          setLoadError(error.response?.data?.detail || error.message || "Could not load results.");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
 
   const [selectedDrive, setSelectedDrive] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
@@ -287,7 +217,7 @@ const ResultsPageVolunteer = () => {
     return resultsData.filter(result => {
       const matchesSearch = result.studentName.toLowerCase().includes(searchTerm.toLowerCase());
       const matchesCompany = filterCompany === "all" || result.company === filterCompany;
-      const matchesResult = filterResult === "all" || result.result === filterResult;
+      const matchesResult = filterResult === "all" || result.outcome === filterResult;
       const matchesDrive = !selectedDrive || result.company === drives.find(d => d.id === parseInt(selectedDrive))?.company;
       return matchesSearch && matchesCompany && matchesResult && matchesDrive;
     });
@@ -296,14 +226,14 @@ const ResultsPageVolunteer = () => {
   // Statistics
   const stats = useMemo(() => {
     const data = selectedDrive ? filteredResults : resultsData;
-    const selected = data.filter(r => r.result === "Selected").length;
-    const rejected = data.filter(r => r.result === "Rejected").length;
-    const waiting = data.filter(r => r.result === "Waiting").length;
+    const selected = data.filter(r => ["Placement", "Internship"].includes(r.result)).length;
+    const rejected = data.filter(r => r.result === "Not Selected").length;
+    const waiting = data.filter(r => r.result === "Pending").length;
     const total = data.length;
 
     // Calculate average package
     const packagesWithValues = data
-      .filter(r => r.result === "Selected" && r.package !== "-")
+      .filter(r => r.result === "Placement" && r.package !== "-")
       .map(r => parseFloat(r.package));
     const avgPackage = packagesWithValues.length > 0
       ? (packagesWithValues.reduce((sum, val) => sum + val, 0) / packagesWithValues.length).toFixed(2)
@@ -311,7 +241,7 @@ const ResultsPageVolunteer = () => {
 
     // Branch-wise selections
     const branchWise = data
-      .filter(r => r.result === "Selected")
+      .filter(r => r.result === "Placement")
       .reduce((acc, r) => {
         acc[r.branch] = (acc[r.branch] || 0) + 1;
         return acc;
@@ -319,7 +249,7 @@ const ResultsPageVolunteer = () => {
 
     // Year-wise selections
     const yearWise = data
-      .filter(r => r.result === "Selected")
+      .filter(r => ["Placement", "Internship"].includes(r.result))
       .reduce((acc, r) => {
         acc[r.year] = (acc[r.year] || 0) + 1;
         return acc;
@@ -330,11 +260,12 @@ const ResultsPageVolunteer = () => {
 
   const getResultBadge = (result) => {
     const styles = {
-      Selected: { bg: themeStyles.badgeSelected, icon: CheckCircle2 },
-      Rejected: { bg: themeStyles.badgeRejected, icon: XCircle },
-      Waiting: { bg: themeStyles.badgeWaiting, icon: Clock },
+      Placement: { bg: themeStyles.badgeSelected, icon: CheckCircle2 },
+      Internship: { bg: themeStyles.badgeSelected, icon: CheckCircle2 },
+      "Not Selected": { bg: themeStyles.badgeRejected, icon: XCircle },
+      Pending: { bg: themeStyles.badgeWaiting, icon: Clock },
     };
-    const { bg, icon: Icon } = styles[result];
+    const { bg, icon: Icon } = styles[result] || styles.Pending;
     return (
       <span className={`inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-full border ${bg}`}>
         <Icon size={12} />
@@ -412,8 +343,9 @@ const ResultsPageVolunteer = () => {
               Placement Results
             </h1>
             <p className={`mt-2 ${themeStyles.textSecondary}`}>
-              View placement drive results and student outcomes
+              Results for students in your assigned college and department
             </p>
+            {loadError && <p className="mt-2 text-sm text-red-600" role="alert">{loadError}</p>}
           </div>
         </div>
 
@@ -519,8 +451,10 @@ const ResultsPageVolunteer = () => {
                     className={`w-full px-3 py-2 ${themeStyles.inputBg} border ${themeStyles.inputBorder} ${themeStyles.inputFocus} rounded-lg ${themeStyles.textPrimary} outline-none`}
                   >
                     <option value="all">All Results</option>
-                    <option value="Selected">Selected</option>
-                    <option value="Rejected">Rejected</option>
+                    <option value="placement">Placement</option>
+                    <option value="internship">Internship</option>
+                    <option value="not_selected">Not Selected</option>
+                    <option value="pending">Pending</option>
                   </select>
                 </div>
 
@@ -569,7 +503,10 @@ const ResultsPageVolunteer = () => {
                 </tr>
               </thead>
               <tbody className={`divide-y ${themeStyles.divider}`}>
-                {filteredResults.length === 0 ? (
+                {loading && (
+                  <tr><td colSpan="7" className={`px-6 py-12 text-center ${themeStyles.textSecondary}`}>Loading department results…</td></tr>
+                )}
+                {!loading && filteredResults.length === 0 ? (
                   <tr>
                     <td colSpan="7" className="px-6 py-12 text-center">
                       <FileText className={`mx-auto h-12 w-12 ${themeStyles.textTertiary} mb-3`} />

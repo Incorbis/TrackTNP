@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   Building2,
   Calendar,
@@ -18,6 +18,7 @@ import {
   X,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { fetchVolunteerProfile } from "../../../Utils/api/volunteerApi";
 
 // Add Urbanist font
 const style = document.createElement("style");
@@ -30,7 +31,7 @@ style.textContent = `
 document.head.appendChild(style);
 
 const DrivesListVolunteer = () => {
-  const { theme, toggleTheme } = useTheme();
+  const { theme } = useTheme();
   const isDarkTheme = theme === "dark";
 
   // Light Theme Function (matching InternshipManager)
@@ -103,79 +104,43 @@ const DrivesListVolunteer = () => {
 
   const themeStyles = isDarkTheme ? getDarkTheme() : getLightTheme();
 
-  // Sample data
-  const [drives] = useState([
-    {
-      id: 1,
-      companyName: "Tech Corp Solutions",
-      jobRole: "Software Engineer",
-      package: "12",
-      driveDate: "2024-12-05",
-      venue: "Online",
-      mode: "Online",
-      eligibleBranches: ["CS", "IT", "ECE"],
-      yearEligibility: ["2025"],
-      totalRegistered: 145,
-      status: "upcoming",
-      coordinatorNotes: "Please ensure all students have stable internet connection. Interview will be conducted via Microsoft Teams.",
-    },
-    {
-      id: 2,
-      companyName: "Innovation Labs",
-      jobRole: "Full Stack Developer",
-      package: "15",
-      driveDate: "2024-11-28",
-      venue: "Auditorium Block A",
-      mode: "Offline",
-      eligibleBranches: ["CS", "IT"],
-      yearEligibility: ["2025"],
-      totalRegistered: 89,
-      status: "ongoing",
-      coordinatorNotes: "Arrangement for seating has been done. Please check attendance at entry.",
-    },
-    {
-      id: 3,
-      companyName: "Digital Solutions Inc",
-      jobRole: "Data Analyst",
-      package: "10",
-      driveDate: "2024-11-15",
-      venue: "Lab 301",
-      mode: "Offline",
-      eligibleBranches: ["CS", "IT", "MECH", "ECE"],
-      yearEligibility: ["2025", "2026"],
-      totalRegistered: 203,
-      status: "completed",
-      coordinatorNotes: "Drive completed successfully. All results have been uploaded.",
-    },
-    {
-      id: 4,
-      companyName: "Cloud Systems",
-      jobRole: "DevOps Engineer",
-      package: "14",
-      driveDate: "2024-12-10",
-      venue: "Online",
-      mode: "Online",
-      eligibleBranches: ["CS", "IT"],
-      yearEligibility: ["2025"],
-      totalRegistered: 67,
-      status: "upcoming",
-      coordinatorNotes: "Technical round will be followed by HR round on the same day.",
-    },
-    {
-      id: 5,
-      companyName: "Finance Tech",
-      jobRole: "Software Developer",
-      package: "11",
-      driveDate: "2024-11-29",
-      venue: "Conference Hall",
-      mode: "Offline",
-      eligibleBranches: ["CS", "IT", "ECE", "EEE"],
-      yearEligibility: ["2025"],
-      totalRegistered: 178,
-      status: "upcoming",
-      coordinatorNotes: "Company representatives will arrive at 9 AM. Please ensure registration desk is ready by 8:30 AM.",
-    },
-  ]);
+  const [volunteerProfile, setVolunteerProfile] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetchVolunteerProfile()
+      .then((profile) => { if (active) setVolunteerProfile(profile); })
+      .catch((requestError) => {
+        if (active) setError(requestError.response?.data?.detail || requestError.message || "Could not load assigned drive.");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, []);
+
+  const assignedDrive = volunteerProfile?.assigned_drive;
+  const driveStatus = assignedDrive?.drive_completed
+    ? "completed"
+    : assignedDrive?.date >= new Date().toISOString().slice(0, 10)
+    ? "upcoming"
+    : "ongoing";
+  const drives = assignedDrive ? [{
+    id: assignedDrive.id,
+    companyName: assignedDrive.company_name,
+    jobRole: assignedDrive.job_profile || assignedDrive.drive_type || "Placement drive",
+    package: assignedDrive.salary_offered || assignedDrive.internship_stipend || "Not specified",
+    isInternship: assignedDrive.drive_type === "internship",
+    driveDate: assignedDrive.date,
+    venue: assignedDrive.venue || "Not specified",
+    mode: assignedDrive.venue?.toLowerCase() === "online" ? "Online" : "Offline",
+    eligibleBranches: assignedDrive.eligible_branches || [],
+    yearEligibility: assignedDrive.eligible_batch_years || [],
+    totalRegistered: assignedDrive.total_registered,
+    status: driveStatus,
+    coordinatorNotes: "",
+  }] : [];
+  const applicants = volunteerProfile?.applicants || [];
 
   const [selectedDrive, setSelectedDrive] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
@@ -188,7 +153,7 @@ const DrivesListVolunteer = () => {
     const upcoming = drives.filter(d => d.status === "upcoming").length;
     const ongoing = drives.filter(d => d.status === "ongoing").length;
     const completed = drives.filter(d => d.status === "completed").length;
-    const totalStudents = drives.reduce((sum, d) => sum + d.totalRegistered, 0);
+    const totalStudents = drives.reduce((sum, d) => sum + (d.totalRegistered || 0), 0);
     return { upcoming, ongoing, completed, totalStudents };
   }, [drives]);
 
@@ -219,7 +184,28 @@ const DrivesListVolunteer = () => {
   };
 
   const handleDownloadList = (drive) => {
-    alert(`Downloading student list for ${drive.companyName}`);
+    const escapeCell = (value) => {
+      const text = String(value ?? "");
+      const safe = /^[=+\-@]/.test(text) ? `'${text}` : text;
+      return `"${safe.replace(/"/g, '""')}"`;
+    };
+    const rows = [
+      ["Name", "PRN", "Department", "Year"],
+      ...applicants.map((student) => [
+        student.name,
+        student.prn_number,
+        student.department,
+        student.year,
+      ]),
+    ];
+    const csv = rows.map((row) => row.map(escapeCell).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${drive.companyName.replace(/[^a-z0-9_-]/gi, "_")}-applicants.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleViewStudents = (drive) => {
@@ -247,8 +233,9 @@ const DrivesListVolunteer = () => {
             Placement Drives
           </h1>
           <p className={`mt-2 ${themeStyles.textSecondary}`}>
-            View and manage placement drive information
+            Review the drive assigned to your volunteer account
           </p>
+          {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
         </div>
 
         {/* Stats Grid */}
@@ -367,10 +354,10 @@ const DrivesListVolunteer = () => {
                 <Building2 className={`h-12 w-12 ${themeStyles.emptyStateIcon}`} />
               </div>
               <h3 className={`text-xl font-semibold ${themeStyles.textPrimary} mb-2`}>
-                No drives found
+                {loading ? "Loading assigned drive…" : "No assigned drive"}
               </h3>
               <p className={`${themeStyles.textSecondary}`}>
-                Try adjusting your search or filter criteria
+                {loading ? "Please wait while your assignment loads." : "Contact an administrator if you expected a drive assignment."}
               </p>
             </div>
           ) : (
@@ -406,9 +393,9 @@ const DrivesListVolunteer = () => {
                   <div className="flex items-center gap-3">
                     <Briefcase size={18} className={themeStyles.iconBlue} />
                     <div>
-                      <p className={`text-xs ${themeStyles.textTertiary}`}>Package</p>
+                      <p className={`text-xs ${themeStyles.textTertiary}`}>{drive.isInternship ? "Stipend" : "Package"}</p>
                       <p className={`font-semibold ${themeStyles.textPrimary}`}>
-                        ₹{drive.package} LPA
+                        {drive.package === "Not specified" ? drive.package : `${drive.package}${drive.isInternship ? " / month" : ""}`}
                       </p>
                     </div>
                   </div>
@@ -555,9 +542,31 @@ const DrivesListVolunteer = () => {
               </div>
             </div>
             <div className="p-6">
-              <p className={`text-center ${themeStyles.textSecondary} py-8`}>
-                Student list functionality would be implemented here with actual student data
-              </p>
+              {applicants.length === 0 ? (
+                <p className={`text-center ${themeStyles.textSecondary} py-8`}>No students have applied to this drive yet.</p>
+              ) : (
+                <div className="overflow-auto max-h-[55vh]">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className={themeStyles.modalHeader}>
+                        {["Name", "PRN", "Department", "Year"].map((heading) => (
+                          <th key={heading} className={`px-3 py-2 text-left ${themeStyles.textPrimary}`}>{heading}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className={`divide-y ${themeStyles.divider}`}>
+                      {applicants.map((student) => (
+                        <tr key={student.id}>
+                          <td className={`px-3 py-2 ${themeStyles.textPrimary}`}>{student.name}</td>
+                          <td className={`px-3 py-2 ${themeStyles.textSecondary}`}>{student.prn_number}</td>
+                          <td className={`px-3 py-2 ${themeStyles.textSecondary}`}>{student.department}</td>
+                          <td className={`px-3 py-2 ${themeStyles.textSecondary}`}>{student.year}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </div>

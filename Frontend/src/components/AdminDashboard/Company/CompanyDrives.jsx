@@ -1,13 +1,7 @@
-import React, { useState } from "react";
-import {
-  Building2,
-  Users,
-  TrendingUp,
-  Calendar,
-  Download,
-  Search,
-} from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { Download, Search } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { companyApi, fetchCompanies } from "../../../Utils/api/companyAPI";
 
 const CompanyDrivesManager = () => {
   const [selectedCompany, setSelectedCompany] = useState(null);
@@ -55,7 +49,40 @@ const CompanyDrivesManager = () => {
   const colors = getThemeColors();
   const isDark = theme === "dark";
 
-  // Sample data
+  const [companies, setCompanies] = useState([]);
+  const [students, setStudents] = useState([]);
+
+  useEffect(() => {
+    const loadCompanies = async () => {
+      try {
+        const data = await fetchCompanies();
+        setCompanies(
+          (Array.isArray(data) ? data : []).map((company) => ({
+            id: company.id,
+            name: company.company_name,
+            date: company.date
+              ? new Date(company.date).toLocaleDateString("en-IN")
+              : "—",
+            registrationStatus:
+              company.registration_status === "open" ? "Open" : "Closed",
+            totalRegistered: company.total_registered ?? 0,
+            totalSelected: company.total_selected ?? 0,
+            salary: company.salary_offered || "—",
+            venue: company.venue || "—",
+            type: company.drive_type || "—",
+            totalRounds: company.total_rounds ?? 0,
+          }))
+        );
+      } catch (error) {
+        console.error("Failed to load company drives:", error);
+        setCompanies([]);
+      }
+    };
+
+    loadCompanies();
+  }, []);
+
+  /* Legacy static data removed; this page now loads from the API.
   const [companies] = useState([
     {
       id: 1,
@@ -212,19 +239,47 @@ const CompanyDrivesManager = () => {
     },
   ]);
 
-  const stats = {
-    totalCompanies: companies.length,
-    openDrives: companies.filter((c) => c.registrationStatus === "Open").length,
-    totalPlacements: companies.reduce((sum, c) => sum + c.totalSelected, 0),
-    totalRegistered: companies.reduce((sum, c) => sum + c.totalRegistered, 0),
-  };
+  */
 
-  const handleCompanyClick = (company) => {
+  const handleCompanyClick = async (company) => {
     setSelectedCompany(company);
+    setSearchTerm("");
+    try {
+      const applications = await companyApi.fetchDriveApplications({
+        company: company.id,
+      });
+      setStudents(
+        applications
+          .filter((application) => application.ready_for_decision === true)
+          .map((application) => ({
+            id: application.id,
+            fullName: application.student_name || "Student",
+            mobile: "",
+            email: application.student_email || "",
+            studentId: application.prn_number,
+            selectionStatus:
+              application.outcome === "placement" ||
+              application.outcome === "internship"
+                ? application.outcome
+                : application.outcome === "not_selected"
+                ? "not_selected"
+                : "none",
+            company: application.company_name,
+            collegeName: application.college_name,
+            branch: application.department_name,
+            year: application.year,
+            applicationId: application.id,
+          }))
+      );
+    } catch (error) {
+      console.error("Failed to load company applicants:", error);
+      setStudents([]);
+    }
   };
 
   const handleBackToList = () => {
     setSelectedCompany(null);
+    setStudents([]);
     setSearchTerm("");
   };
 
@@ -233,35 +288,37 @@ const CompanyDrivesManager = () => {
   };
 
   const handleSelectionToggle = (studentId) => {
-    setStudents(
-      students.map((student) => {
-        if (student.id === studentId) {
-          const statuses = ["none", "internship", "placement"];
-          const currentIndex = statuses.indexOf(student.selectionStatus);
-          const nextIndex = (currentIndex + 1) % statuses.length;
-          return { ...student, selectionStatus: statuses[nextIndex] };
-        }
-        return student;
-      })
-    );
-  };
+    const student = students.find((item) => item.id === studentId);
+    if (!student) return;
 
-  const passedAllRounds = (student, company) => {
-    const totalRounds = company.totalRounds;
-    for (let i = 1; i <= totalRounds; i++) {
-      const roundKey = `round${i}`;
-      if (student[roundKey] !== "Pass") {
-        return false;
-      }
-    }
-    return true;
+    const nextOutcome =
+      student.selectionStatus === "placement" ? "not_selected" : "placement";
+    companyApi
+      .setDriveDecision(student.applicationId, nextOutcome)
+      .then((updated) => {
+        setStudents((previous) =>
+          previous.map((item) =>
+            item.id === studentId
+              ? {
+                  ...item,
+                  selectionStatus:
+                    updated.outcome === "not_selected"
+                      ? "not_selected"
+                      : updated.outcome,
+                }
+              : item
+          )
+        );
+      })
+      .catch((error) => {
+        console.error("Failed to save selection status:", error);
+      });
   };
 
   const filteredStudents = selectedCompany
     ? students.filter(
         (s) =>
           s.company === selectedCompany.name &&
-          passedAllRounds(s, selectedCompany) &&
           (s.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
             s.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
             s.studentId.toLowerCase().includes(searchTerm.toLowerCase()))
@@ -290,92 +347,6 @@ const CompanyDrivesManager = () => {
                 </p>
               </div>
             </div>
-          </div>
-
-          {/* Stats Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
-            {[
-              {
-                icon: Building2,
-                label: "Total Companies",
-                value: stats.totalCompanies,
-                subtitle: "recruitment drives",
-                gradient: isDark
-                  ? "from-gray-800 to-blue-900/30"
-                  : "from-white to-blue-50",
-                iconBg: isDark ? "bg-blue-900/30" : "bg-blue-100",
-                iconColor: isDark ? "text-blue-400" : "text-blue-600",
-              },
-              {
-                icon: Calendar,
-                label: "Open Drives",
-                value: stats.openDrives,
-                subtitle: "currently active",
-                gradient: isDark
-                  ? "from-gray-800 to-green-900/30"
-                  : "from-white to-green-50",
-                iconBg: isDark ? "bg-green-900/30" : "bg-green-100",
-                iconColor: isDark ? "text-green-400" : "text-green-600",
-              },
-              {
-                icon: Users,
-                label: "Total Registered",
-                value: stats.totalRegistered,
-                subtitle: "students applied",
-                gradient: isDark
-                  ? "from-gray-800 to-purple-900/30"
-                  : "from-white to-purple-50",
-                iconBg: isDark ? "bg-purple-900/30" : "bg-purple-100",
-                iconColor: isDark ? "text-purple-400" : "text-purple-600",
-              },
-              {
-                icon: TrendingUp,
-                label: "Total Placements",
-                value: stats.totalPlacements,
-                subtitle: "students placed",
-                gradient: isDark
-                  ? "from-gray-800 to-amber-900/30"
-                  : "from-white to-amber-50",
-                iconBg: isDark ? "bg-amber-900/30" : "bg-amber-100",
-                iconColor: isDark ? "text-amber-400" : "text-amber-600",
-              },
-            ].map((stat, idx) => (
-              <div
-                key={idx}
-                className={`rounded-2xl border p-6 shadow-lg hover:shadow-xl transition-all duration-300 backdrop-blur-sm bg-gradient-to-br ${stat.gradient}`}
-                style={{
-                  borderColor: colors.border,
-                }}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p
-                      className="text-sm font-medium"
-                      style={{ color: colors.textSecondary }}
-                    >
-                      {stat.label}
-                    </p>
-                    <h3
-                      className="text-3xl font-bold mt-2"
-                      style={{ color: colors.text }}
-                    >
-                      {stat.value}
-                    </h3>
-                    <p
-                      className="text-sm mt-1"
-                      style={{ color: colors.textTertiary }}
-                    >
-                      {stat.subtitle}
-                    </p>
-                  </div>
-                  <div
-                    className={`h-12 w-12 ${stat.iconBg} rounded-full flex items-center justify-center`}
-                  >
-                    <stat.icon className={`h-6 w-6 ${stat.iconColor}`} />
-                  </div>
-                </div>
-              </div>
-            ))}
           </div>
 
           {!selectedCompany ? (

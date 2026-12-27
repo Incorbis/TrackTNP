@@ -1,222 +1,1224 @@
-import axios from "axios";
+import { apiClient } from "./client";
 
-const API_BASE = "http://127.0.0.1:8000/api";
+const client = apiClient;
 
-// ─── choice mappings: backend uses lowercase codes, UI shows labels ─────────
-const RECRUITMENT_METHOD = [
-  { value: "everyone", label: "Everyone" },
-  { value: "unplaced", label: "Unplaced" },
-  { value: "placed_below", label: "Placed Below XYZ Package" },
-];
-const COMPANY_TYPE = [
-  { value: "product", label: "Product" },
-  { value: "core", label: "Core" },
-  { value: "it", label: "IT" },
-  { value: "other", label: "Other" },
-];
-const DRIVE_TYPE = [
-  { value: "internship", label: "Internship" },
-  { value: "placement", label: "Placement" },
-  { value: "internship_ppo", label: "Internship + PPO" },
-];
-const RESUME_REQUIRED = [
-  { value: "required", label: "Required" },
-  { value: "not_required", label: "Not Required" },
-];
-const REGISTRATION_STATUS = [
-  { value: "open", label: "Open" },
-  { value: "closed", label: "Closed" },
-];
 
-const labelFor = (opts, value) => opts.find((o) => o.value === value)?.label || "";
-const valueFor = (opts, label) => opts.find((o) => o.label === label)?.value || "";
+// ============================================================
+// HELPERS
+// ============================================================
 
-const num = (v) => (v === "" || v === null || v === undefined ? null : v);
-const numToStr = (v) => (v === null || v === undefined ? "" : String(v));
+const toNumber = (value) => {
+  if (
+    value === "" ||
+    value === null ||
+    value === undefined
+  ) {
+    return null;
+  }
 
-// ─── backend (snake_case) -> frontend (camelCase) ────────────────────────────
-export const companyFromApi = (c) => ({
-  id: c.id,
-  date: c.date || "",
-  month: numToStr(c.month),
-  year: numToStr(c.year),
-  companyName: c.company_name || "",
-  companyRelatedInfo: c.company_related_info || "",
-  regEndDate: c.reg_end_date || "",
-  registrationTime: c.registration_time ? c.registration_time.slice(0, 5) : "",
-  recruitmentMethod: labelFor(RECRUITMENT_METHOD, c.recruitment_method),
-  placedBelow: c.placed_below || "",
-  eligibleBatchYears: c.eligible_batch_years || [],
-  eligibleBranches: c.eligible_branches || [],
-  eligibleColleges: c.eligible_colleges || [],
-  jobOpenings: numToStr(c.job_openings),
-  companyType: labelFor(COMPANY_TYPE, c.company_type),
-  driveType: labelFor(DRIVE_TYPE, c.drive_type),
-  jobProfile: c.job_profile || "",
-  sscCriteria: numToStr(c.ssc_criteria),
-  hscCriteria: numToStr(c.hsc_criteria),
-  cgpaCriteria: numToStr(c.cgpa_criteria),
-  backlogCriteria: c.backlog_criteria || "",
-  venue: c.venue || "",
-  internshipStipend: c.internship_stipend || "",
-  salaryOffered: c.salary_offered || "",
-  companyBond: c.company_bond || "",
-  totalRegistered: numToStr(c.total_registered),
-  candidatesPresent: numToStr(c.candidates_present),
-  pccoePresent: numToStr(c.pccoe_present),
-  pccoerPresent: numToStr(c.pccoer_present),
-  nmietPresent: numToStr(c.nmiet_present),
-  ncerPresent: numToStr(c.ncer_present),
-  totalSelected: numToStr(c.total_selected),
-  totalSelectedPCCOE: numToStr(c.total_selected_pccoe),
-  totalSelectedPCCOER: numToStr(c.total_selected_pccoer),
-  totalSelectedNMIET: numToStr(c.total_selected_nmiet),
-  totalSelectedNCER: numToStr(c.total_selected_ncer),
-  pccoeComputerSelected: numToStr(c.pccoe_computer_selected),
-  pccoeAIMLSelected: numToStr(c.pccoe_aiml_selected),
-  pccoeComputerRegionalSelected: numToStr(c.pccoe_computer_regional_selected),
-  pccoeITSelected: numToStr(c.pccoe_it_selected),
-  pccoeEnTCSelected: numToStr(c.pccoe_entc_selected),
-  pccoeMechanicalSelected: numToStr(c.pccoe_mechanical_selected),
-  pccoeCivilSelected: numToStr(c.pccoe_civil_selected),
-  pccoerComputerSelected: numToStr(c.pccoer_computer_selected),
-  pccoerITSelected: numToStr(c.pccoer_it_selected),
-  pccoerEnTCSelected: numToStr(c.pccoer_entc_selected),
-  pccoerMechanicalSelected: numToStr(c.pccoer_mechanical_selected),
-  pccoerCivilSelected: numToStr(c.pccoer_civil_selected),
-  nmietComputerSelected: numToStr(c.nmiet_computer_selected),
-  nmietITSelected: numToStr(c.nmiet_it_selected),
-  nmietEnTCSelected: numToStr(c.nmiet_entc_selected),
-  nmietMechanicalSelected: numToStr(c.nmiet_mechanical_selected),
-  ncerComputerSelected: numToStr(c.ncer_computer_selected),
-  ncerAIMLSelected: numToStr(c.ncer_aiml_selected),
-  ncerEnTCSelected: numToStr(c.ncer_entc_selected),
-  ncerMechanicalSelected: numToStr(c.ncer_mechanical_selected),
-  ncerAutomobileSelected: numToStr(c.ncer_automobile_selected),
-  totalInternshipSelected: numToStr(c.total_internship_selected),
-  totalInternshipSelectedPCCOE: numToStr(c.total_internship_selected_pccoe),
-  totalInternshipSelectedPCCOER: numToStr(c.total_internship_selected_pccoer),
-  totalInternshipSelectedNMIET: numToStr(c.total_internship_selected_nmiet),
-  totalInternshipSelectedNCER: numToStr(c.total_internship_selected_ncer),
-  placedStudentPRN: c.placed_student_prn || "",
-  internshipSelectedPRN: c.internship_selected_prn || "",
-  approvedExpenditure: numToStr(c.approved_expenditure),
-  actualExpenditure: numToStr(c.actual_expenditure),
-  resumeRequired: labelFor(RESUME_REQUIRED, c.resume_required),
-  registrationStatus: labelFor(REGISTRATION_STATUS, c.registration_status),
-  driveCompleted: c.drive_completed ? "Yes" : "No",
-});
+  const number = Number(value);
 
-// ─── frontend (camelCase) -> backend (snake_case) ────────────────────────────
-export const companyToApi = (f) => ({
-  date: f.date,
-  month: num(f.month),
-  year: num(f.year),
-  company_name: f.companyName,
-  company_related_info: f.companyRelatedInfo,
-  reg_end_date: f.regEndDate,
-  registration_time: f.registrationTime,
-  recruitment_method: valueFor(RECRUITMENT_METHOD, f.recruitmentMethod),
-  placed_below: f.placedBelow,
-  eligible_batch_years: f.eligibleBatchYears,
-  eligible_branches: f.eligibleBranches,
-  eligible_colleges: f.eligibleColleges,
-  job_openings: num(f.jobOpenings),
-  company_type: valueFor(COMPANY_TYPE, f.companyType),
-  drive_type: valueFor(DRIVE_TYPE, f.driveType),
-  job_profile: f.jobProfile,
-  ssc_criteria: num(f.sscCriteria),
-  hsc_criteria: num(f.hscCriteria),
-  cgpa_criteria: num(f.cgpaCriteria),
-  backlog_criteria: f.backlogCriteria,
-  venue: f.venue,
-  internship_stipend: f.internshipStipend,
-  salary_offered: f.salaryOffered,
-  company_bond: f.companyBond,
-  total_registered: num(f.totalRegistered) ?? 0,
-  candidates_present: num(f.candidatesPresent) ?? 0,
-  pccoe_present: num(f.pccoePresent) ?? 0,
-  pccoer_present: num(f.pccoerPresent) ?? 0,
-  nmiet_present: num(f.nmietPresent) ?? 0,
-  ncer_present: num(f.ncerPresent) ?? 0,
-  total_selected: num(f.totalSelected) ?? 0,
-  total_selected_pccoe: num(f.totalSelectedPCCOE) ?? 0,
-  total_selected_pccoer: num(f.totalSelectedPCCOER) ?? 0,
-  total_selected_nmiet: num(f.totalSelectedNMIET) ?? 0,
-  total_selected_ncer: num(f.totalSelectedNCER) ?? 0,
-  pccoe_computer_selected: num(f.pccoeComputerSelected) ?? 0,
-  pccoe_aiml_selected: num(f.pccoeAIMLSelected) ?? 0,
-  pccoe_computer_regional_selected: num(f.pccoeComputerRegionalSelected) ?? 0,
-  pccoe_it_selected: num(f.pccoeITSelected) ?? 0,
-  pccoe_entc_selected: num(f.pccoeEnTCSelected) ?? 0,
-  pccoe_mechanical_selected: num(f.pccoeMechanicalSelected) ?? 0,
-  pccoe_civil_selected: num(f.pccoeCivilSelected) ?? 0,
-  pccoer_computer_selected: num(f.pccoerComputerSelected) ?? 0,
-  pccoer_it_selected: num(f.pccoerITSelected) ?? 0,
-  pccoer_entc_selected: num(f.pccoerEnTCSelected) ?? 0,
-  pccoer_mechanical_selected: num(f.pccoerMechanicalSelected) ?? 0,
-  pccoer_civil_selected: num(f.pccoerCivilSelected) ?? 0,
-  nmiet_computer_selected: num(f.nmietComputerSelected) ?? 0,
-  nmiet_it_selected: num(f.nmietITSelected) ?? 0,
-  nmiet_entc_selected: num(f.nmietEnTCSelected) ?? 0,
-  nmiet_mechanical_selected: num(f.nmietMechanicalSelected) ?? 0,
-  ncer_computer_selected: num(f.ncerComputerSelected) ?? 0,
-  ncer_aiml_selected: num(f.ncerAIMLSelected) ?? 0,
-  ncer_entc_selected: num(f.ncerEnTCSelected) ?? 0,
-  ncer_mechanical_selected: num(f.ncerMechanicalSelected) ?? 0,
-  ncer_automobile_selected: num(f.ncerAutomobileSelected) ?? 0,
-  total_internship_selected: num(f.totalInternshipSelected) ?? 0,
-  total_internship_selected_pccoe: num(f.totalInternshipSelectedPCCOE) ?? 0,
-  total_internship_selected_pccoer: num(f.totalInternshipSelectedPCCOER) ?? 0,
-  total_internship_selected_nmiet: num(f.totalInternshipSelectedNMIET) ?? 0,
-  total_internship_selected_ncer: num(f.totalInternshipSelectedNCER) ?? 0,
-  placed_student_prn: f.placedStudentPRN,
-  internship_selected_prn: f.internshipSelectedPRN,
-  approved_expenditure: num(f.approvedExpenditure),
-  actual_expenditure: num(f.actualExpenditure),
-  resume_required: valueFor(RESUME_REQUIRED, f.resumeRequired) || "required",
-  registration_status: valueFor(REGISTRATION_STATUS, f.registrationStatus) || "open",
-  drive_completed: f.driveCompleted === "Yes",
-});
-
-// ─── Company CRUD ─────────────────────────────────────────────────────────────
-export const fetchCompanies = () =>
-  axios.get(`${API_BASE}/companies/`).then((res) => res.data);
-
-export const createCompany = (formData) =>
-  axios
-    .post(`${API_BASE}/companies/`, companyToApi(formData), {
-      headers: { "Content-Type": "application/json" },
-    })
-    .then((res) => res.data);
-
-export const updateCompany = (id, formData) =>
-  axios
-    .patch(`${API_BASE}/companies/${id}/`, companyToApi(formData), {
-      headers: { "Content-Type": "application/json" },
-    })
-    .then((res) => res.data);
-
-export const deleteCompany = (id) =>
-  axios.delete(`${API_BASE}/companies/${id}/`);
-
-// ─── Company file uploads (separate model, uploaded after company exists) ────
-export const uploadCompanyFile = (companyId, file) => {
-  const payload = new FormData();
-  payload.append("company", companyId);
-  payload.append("file", file);
-  return axios
-    .post(`${API_BASE}/company-files/`, payload, {
-      headers: { "Content-Type": "multipart/form-data" },
-    })
-    .then((res) => res.data);
+  return Number.isNaN(number) ? null : number;
 };
 
+
+const toNumberOrZero = (value) => {
+  if (
+    value === "" ||
+    value === null ||
+    value === undefined
+  ) {
+    return 0;
+  }
+
+  const number = Number(value);
+
+  return Number.isNaN(number) ? 0 : number;
+};
+
+
+// ============================================================
+// CHOICE NORMALIZATION
+// ============================================================
+
+// Admin UI may send:
+// "Product" / "product"
+// "Internship" / "internship"
+// "Everyone" / "everyone"
+// etc.
+//
+// Django expects the lowercase choice values.
+
+const normalizeCompanyType = (value) => {
+  if (!value) return "";
+
+  const text = String(value)
+    .trim()
+    .toLowerCase();
+
+  const choices = {
+    product: "product",
+    core: "core",
+    it: "it",
+    other: "other",
+    service: "other",
+  };
+
+  return choices[text] || text;
+};
+
+
+const normalizeDriveType = (value) => {
+  if (!value) return "";
+
+  const text = String(value)
+    .trim()
+    .toLowerCase();
+
+  const choices = {
+    internship: "internship",
+    placement: "placement",
+    "internship ppo": "internship_ppo",
+    internship_ppo: "internship_ppo",
+    "internship + ppo": "internship_ppo",
+    ppo: "internship_ppo",
+  };
+
+  return choices[text] || text;
+};
+
+
+const normalizeRecruitmentMethod = (value) => {
+  if (!value) return "";
+
+  const text = String(value)
+    .trim()
+    .toLowerCase();
+
+  const choices = {
+    everyone: "everyone",
+    "everyone - everyone can apply": "everyone",
+
+    unplaced: "unplaced",
+    "unplaced - students not placed": "unplaced",
+
+    placed_below: "placed_below",
+    "placed below": "placed_below",
+    "placed below ₹6 lpa": "placed_below",
+    "placed below 6 lpa": "placed_below",
+  };
+
+  return choices[text] || text;
+};
+
+
+const normalizeResumeRequired = (value) => {
+  if (!value) return "required";
+
+  const text = String(value)
+    .trim()
+    .toLowerCase();
+
+  if (
+    text === "required" ||
+    text === "yes" ||
+    text === "true"
+  ) {
+    return "required";
+  }
+
+  if (
+    text === "not_required" ||
+    text === "not required" ||
+    text === "no" ||
+    text === "false"
+  ) {
+    return "not_required";
+  }
+
+  return text;
+};
+
+
+// ============================================================
+// FRONTEND FORM -> DJANGO API
+// ============================================================
+
+export const companyToApi = (form = {}) => {
+  // Edit records contain both the API's snake_case keys and the form's
+  // camelCase keys. The form value must win because it contains the user's
+  // latest change; the API value is only a compatibility fallback.
+  const value = (camelCase, snakeCase, fallback = undefined) =>
+    form[camelCase] ?? form[snakeCase] ?? fallback;
+
+  const payload = {
+
+    // --------------------------------------------------------
+    // BASIC INFORMATION
+    // --------------------------------------------------------
+
+    date:
+      form.date ||
+      null,
+
+    month:
+      toNumber(
+        form.month
+      ),
+
+    year:
+      toNumber(
+        form.year
+      ),
+
+    company_name:
+      value("companyName", "company_name", ""),
+
+    company_related_info:
+      value("companyRelatedInfo", "company_related_info", ""),
+
+
+    // --------------------------------------------------------
+    // REGISTRATION
+    // --------------------------------------------------------
+
+    reg_end_date:
+      value("regEndDate", "reg_end_date", ""),
+
+    registration_time:
+      value("registrationTime", "registration_time", ""),
+
+
+    // --------------------------------------------------------
+    // RECRUITMENT
+    // --------------------------------------------------------
+
+    recruitment_method:
+      normalizeRecruitmentMethod(
+        value("recruitmentMethod", "recruitment_method")
+      ),
+
+    placed_below:
+      value("placedBelow", "placed_below", ""),
+
+    eligible_batch_years:
+      value("eligibleBatchYears", "eligible_batch_years", []),
+
+    eligible_branches:
+      value("eligibleBranches", "eligible_branches", []),
+
+    eligible_colleges:
+      value("eligibleColleges", "eligible_colleges", []),
+
+
+    // --------------------------------------------------------
+    // JOB DETAILS
+    // --------------------------------------------------------
+
+    job_openings:
+      toNumber(
+        value("jobOpenings", "job_openings")
+      ),
+
+    company_type:
+      normalizeCompanyType(
+        value("companyType", "company_type")
+      ),
+
+    drive_type:
+      normalizeDriveType(
+        value("driveType", "drive_type")
+      ),
+
+    job_profile:
+      value("jobProfile", "job_profile", ""),
+
+
+    // --------------------------------------------------------
+    // ELIGIBILITY
+    // --------------------------------------------------------
+
+    ssc_criteria:
+      toNumber(
+        value("sscCriteria", "ssc_criteria")
+      ),
+
+    hsc_criteria:
+      toNumber(
+        value("hscCriteria", "hsc_criteria")
+      ),
+
+    cgpa_criteria:
+      toNumber(
+        value("cgpaCriteria", "cgpa_criteria")
+      ),
+
+    backlog_criteria:
+      value("backlogCriteria", "backlog_criteria", ""),
+
+
+    // --------------------------------------------------------
+    // COMPENSATION
+    // --------------------------------------------------------
+
+    salary_offered:
+      value("salaryOffered", "salary_offered", ""),
+
+    internship_stipend:
+      value("internshipStipend", "internship_stipend", ""),
+
+    company_bond:
+      value("companyBond", "company_bond", ""),
+
+    venue:
+      value("venue", "venue_name", ""),
+
+
+    // --------------------------------------------------------
+    // STATUS
+    // --------------------------------------------------------
+
+    resume_required:
+      normalizeResumeRequired(
+        value("resumeRequired", "resume_required")
+      ),
+
+    round_count: toNumber(value("roundCount", "round_count", 1)),
+
+    round_names: value("roundNames", "round_names", ["Round 1"]),
+
+
+    // --------------------------------------------------------
+    // COUNTS
+    // --------------------------------------------------------
+
+    total_registered:
+      toNumberOrZero(
+        value("totalRegistered", "total_registered")
+      ),
+
+    candidates_present:
+      toNumberOrZero(
+        value("candidatesPresent", "candidates_present")
+      ),
+
+    pccoe_present:
+      toNumberOrZero(
+        value("pccoePresent", "pccoe_present")
+      ),
+
+    pccoer_present:
+      toNumberOrZero(
+        value("pccoerPresent", "pccoer_present")
+      ),
+
+    nmiet_present:
+      toNumberOrZero(
+        value("nmietPresent", "nmiet_present")
+      ),
+
+    ncer_present:
+      toNumberOrZero(
+        value("ncerPresent", "ncer_present")
+      ),
+
+
+    // --------------------------------------------------------
+    // SELECTION
+    // --------------------------------------------------------
+
+    total_selected:
+      toNumberOrZero(
+        value("totalSelected", "total_selected")
+      ),
+
+    total_selected_pccoe:
+      toNumberOrZero(
+        value("totalSelectedPCCOE", "total_selected_pccoe")
+      ),
+
+    total_selected_pccoer:
+      toNumberOrZero(
+        value("totalSelectedPCCOER", "total_selected_pccoer")
+      ),
+
+    total_selected_nmiet:
+      toNumberOrZero(
+        value("totalSelectedNMIET", "total_selected_nmiet")
+      ),
+
+    total_selected_ncer:
+      toNumberOrZero(
+        value("totalSelectedNCER", "total_selected_ncer")
+      ),
+
+
+    // --------------------------------------------------------
+    // INTERNSHIP SELECTION
+    // --------------------------------------------------------
+
+    total_internship_selected:
+      toNumberOrZero(
+        value("totalInternshipSelected", "total_internship_selected")
+      ),
+
+    total_internship_selected_pccoe:
+      toNumberOrZero(
+        value("totalInternshipSelectedPCCOE", "total_internship_selected_pccoe")
+      ),
+
+    total_internship_selected_pccoer:
+      toNumberOrZero(
+        value("totalInternshipSelectedPCCOER", "total_internship_selected_pccoer")
+      ),
+
+    total_internship_selected_nmiet:
+      toNumberOrZero(
+        value("totalInternshipSelectedNMIET", "total_internship_selected_nmiet")
+      ),
+
+    total_internship_selected_ncer:
+      toNumberOrZero(
+        value("totalInternshipSelectedNCER", "total_internship_selected_ncer")
+      ),
+
+
+    // --------------------------------------------------------
+    // OTHER DATA
+    // --------------------------------------------------------
+
+    placed_student_prn:
+      value("placedStudentPRN", "placed_student_prn", ""),
+
+    internship_selected_prn:
+      value("internshipSelectedPRN", "internship_selected_prn", ""),
+
+    approved_expenditure:
+      toNumber(
+        value("approvedExpenditure", "approved_expenditure")
+      ),
+
+    actual_expenditure:
+      toNumber(
+        value("actualExpenditure", "actual_expenditure")
+      ),
+
+    // Branch-wise selection fields are editable in AddCompany.jsx and must
+    // also be sent back on PATCH.  These were previously omitted, so edits
+    // appeared to save in the form but never reached the database.
+    ...Object.fromEntries(
+      [
+        "pccoer_computer_selected",
+        "pccoer_mechanical_selected",
+        "pccoer_it_selected",
+        "pccoer_entc_selected",
+        "pccoer_civil_selected",
+        "pccoe_computer_selected",
+        "pccoe_aiml_selected",
+        "pccoe_computer_regional_selected",
+        "pccoe_it_selected",
+        "pccoe_entc_selected",
+        "pccoe_mechanical_selected",
+        "pccoe_civil_selected",
+        "nmiet_computer_selected",
+        "nmiet_it_selected",
+        "nmiet_entc_selected",
+        "nmiet_mechanical_selected",
+        "ncer_computer_selected",
+        "ncer_aiml_selected",
+        "ncer_entc_selected",
+        "ncer_mechanical_selected",
+        "ncer_automobile_selected",
+      ].map((field) => {
+        const camel = field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+        const aliases = {
+          pccoer_entc_selected: "pccoerEnTCSelected",
+          pccoe_entc_selected: "pccoeEnTCSelected",
+          nmiet_entc_selected: "nmietEnTCSelected",
+          ncer_entc_selected: "ncerEnTCSelected",
+        };
+        return [field, toNumberOrZero(form[camel] ?? form[aliases[field]] ?? form[field])];
+      })
+    ),
+  };
+
+  return payload;
+};
+
+
+// ============================================================
+// BACKEND API -> FRONTEND
+// ============================================================
+
+export const companyFromApi = (company) => {
+  if (!company) {
+    return null;
+  }
+
+  return {
+    ...company,
+
+    id: company.id,
+
+    // --------------------------------------------------------
+    // BASIC
+    // --------------------------------------------------------
+
+    companyName:
+      company.company_name || "",
+
+    companyRelatedInfo:
+      company.company_related_info || "",
+
+    date:
+      company.date || "",
+
+    // month and year are always derived from date — never independently
+    // stored on the frontend — so they stay consistent on edit/view.
+    month: (() => {
+      const d = company.date ? new Date(company.date) : null;
+      if (d && !Number.isNaN(d.getTime())) return String(d.getMonth() + 1);
+      return company.month !== null && company.month !== undefined
+        ? String(company.month)
+        : "";
+    })(),
+
+    year: (() => {
+      const d = company.date ? new Date(company.date) : null;
+      if (d && !Number.isNaN(d.getTime())) return String(d.getFullYear());
+      return company.year !== null && company.year !== undefined
+        ? String(company.year)
+        : "";
+    })(),
+
+
+    // --------------------------------------------------------
+    // REGISTRATION
+    // --------------------------------------------------------
+
+    regEndDate:
+      company.reg_end_date || "",
+
+    registrationTime:
+      company.registration_time
+        ? String(
+            company.registration_time
+          ).slice(0, 5)
+        : "",
+
+
+    // --------------------------------------------------------
+    // RECRUITMENT
+    // --------------------------------------------------------
+
+    recruitmentMethod:
+      company.recruitment_method || "",
+
+    placedBelow:
+      company.placed_below || "",
+
+    eligibleBatchYears:
+      company.eligible_batch_years || [],
+
+    eligibleBranches:
+      company.eligible_branches || [],
+
+    eligibleColleges:
+      company.eligible_colleges || [],
+
+
+    // --------------------------------------------------------
+    // JOB
+    // --------------------------------------------------------
+
+    jobOpenings:
+      company.job_openings !== null &&
+      company.job_openings !== undefined
+        ? String(company.job_openings)
+        : "",
+
+    companyType:
+      company.company_type || "",
+
+    driveType:
+      company.drive_type || "",
+
+    jobProfile:
+      company.job_profile || "",
+
+
+    // --------------------------------------------------------
+    // ELIGIBILITY
+    // --------------------------------------------------------
+
+    sscCriteria:
+      company.ssc_criteria !== null &&
+      company.ssc_criteria !== undefined
+        ? String(company.ssc_criteria)
+        : "",
+
+    hscCriteria:
+      company.hsc_criteria !== null &&
+      company.hsc_criteria !== undefined
+        ? String(company.hsc_criteria)
+        : "",
+
+    cgpaCriteria:
+      company.cgpa_criteria !== null &&
+      company.cgpa_criteria !== undefined
+        ? String(company.cgpa_criteria)
+        : "",
+
+    backlogCriteria:
+      company.backlog_criteria || "",
+
+
+    // --------------------------------------------------------
+    // COMPENSATION
+    // --------------------------------------------------------
+
+    salaryOffered:
+      company.salary_offered || "",
+
+    internshipStipend:
+      company.internship_stipend || "",
+
+    companyBond:
+      company.company_bond || "",
+
+    venue:
+      company.venue || "",
+
+
+    // --------------------------------------------------------
+    // STATUS
+    // --------------------------------------------------------
+
+    resumeRequired:
+      company.resume_required || "required",
+
+    roundCount: String(
+      company.configured_rounds?.length || company.round_count || 1
+    ),
+
+    roundNames: (company.configured_rounds || [])
+      .sort((a, b) => a.sequence - b.sequence)
+      .map((round) => round.name),
+
+    registrationStatus:
+      company.registration_status || "open",
+
+    driveCompleted:
+      company.drive_completed
+        ? "Yes"
+        : "No",
+
+
+    // --------------------------------------------------------
+    // COUNTS
+    // --------------------------------------------------------
+
+    totalRegistered:
+      String(
+        company.total_registered ?? 0
+      ),
+
+    candidatesPresent:
+      String(
+        company.candidates_present ?? 0
+      ),
+
+    pccoePresent:
+      String(
+        company.pccoe_present ?? 0
+      ),
+
+    pccoerPresent:
+      String(
+        company.pccoer_present ?? 0
+      ),
+
+    nmietPresent:
+      String(
+        company.nmiet_present ?? 0
+      ),
+
+    ncerPresent:
+      String(
+        company.ncer_present ?? 0
+      ),
+
+    totalSelected:
+      String(
+        company.total_selected ?? 0
+      ),
+
+    totalSelectedPCCOE:
+      String(
+        company.total_selected_pccoe ?? 0
+      ),
+
+    totalSelectedPCCOER:
+      String(
+        company.total_selected_pccoer ?? 0
+      ),
+
+    totalSelectedNMIET:
+      String(
+        company.total_selected_nmiet ?? 0
+      ),
+
+    totalSelectedNCER:
+      String(
+        company.total_selected_ncer ?? 0
+      ),
+
+
+    // --------------------------------------------------------
+    // INTERNSHIP
+    // --------------------------------------------------------
+
+    totalInternshipSelected:
+      String(
+        company.total_internship_selected ?? 0
+      ),
+
+    totalInternshipSelectedPCCOE:
+      String(
+        company.total_internship_selected_pccoe ?? 0
+      ),
+
+    totalInternshipSelectedPCCOER:
+      String(
+        company.total_internship_selected_pccoer ?? 0
+      ),
+
+    totalInternshipSelectedNMIET:
+      String(
+        company.total_internship_selected_nmiet ?? 0
+      ),
+
+    totalInternshipSelectedNCER:
+      String(
+        company.total_internship_selected_ncer ?? 0
+      ),
+
+
+    // --------------------------------------------------------
+    // OTHER
+    // --------------------------------------------------------
+
+    placedStudentPRN:
+      company.placed_student_prn || "",
+
+    internshipSelectedPRN:
+      company.internship_selected_prn || "",
+
+    approvedExpenditure:
+      company.approved_expenditure !== null &&
+      company.approved_expenditure !== undefined
+        ? String(
+            company.approved_expenditure
+          )
+        : "",
+
+    actualExpenditure:
+      company.actual_expenditure !== null &&
+      company.actual_expenditure !== undefined
+        ? String(
+            company.actual_expenditure
+          )
+        : "",
+
+    // Keep the form's camelCase field names in sync with the full API
+    // response so branch-wise values can be edited and round-tripped.
+    ...Object.fromEntries(
+      [
+        "pccoer_computer_selected",
+        "pccoer_mechanical_selected",
+        "pccoer_it_selected",
+        "pccoer_entc_selected",
+        "pccoer_civil_selected",
+        "pccoe_computer_selected",
+        "pccoe_aiml_selected",
+        "pccoe_computer_regional_selected",
+        "pccoe_it_selected",
+        "pccoe_entc_selected",
+        "pccoe_mechanical_selected",
+        "pccoe_civil_selected",
+        "nmiet_computer_selected",
+        "nmiet_it_selected",
+        "nmiet_entc_selected",
+        "nmiet_mechanical_selected",
+        "ncer_computer_selected",
+        "ncer_aiml_selected",
+        "ncer_entc_selected",
+        "ncer_mechanical_selected",
+        "ncer_automobile_selected",
+      ].map((field) => [
+        field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()),
+        String(company[field] ?? 0),
+      ])
+    ),
+
+
+    // --------------------------------------------------------
+    // FILES
+    // --------------------------------------------------------
+
+    files:
+      company.files || [],
+  };
+};
+
+
+// ============================================================
+// GET ALL COMPANIES
+// ============================================================
+
+export const fetchCompanies = async () => {
+  const { data } =
+    await client.get(
+      "/companies/"
+    );
+
+  return data.results ?? data;
+};
+
+
+// ============================================================
+// GET SINGLE COMPANY
+// ============================================================
+
+export const getCompany = async (
+  companyId
+) => {
+  const { data } =
+    await client.get(
+      `/companies/${companyId}/`
+    );
+
+  return data;
+};
+
+
+// ============================================================
+// GET OPEN DRIVES
+// ============================================================
+
+export const getOpenDrives = async () => {
+  const { data } =
+    await client.get(
+      "/companies/",
+      {
+        params: {
+          registration_status: "open",
+        },
+      }
+    );
+
+  return data.results ?? data;
+};
+
+
+// ============================================================
+// DASHBOARD STATS
+// ============================================================
+
+export const getDashboardStats =
+  async () => {
+    const { data } =
+      await client.get(
+        "/companies/dashboard-stats/"
+      );
+
+    return data;
+  };
+
+
+// ============================================================
+// CREATE COMPANY
+// ============================================================
+
+export const createCompany =
+  async (companyData) => {
+
+    const payload =
+      companyToApi(
+        companyData
+      );
+
+    try {
+      const { data } =
+        await client.post(
+          "/companies/",
+          payload
+        );
+
+      return data;
+
+    } catch (error) {
+
+      console.error(
+        "CREATE COMPANY ERROR:",
+        error.response?.data ||
+        error
+      );
+
+      throw error;
+    }
+  };
+
+
+// ============================================================
+// UPDATE COMPANY
+// ============================================================
+
+export const updateCompany =
+  async (
+    companyId,
+    companyData
+  ) => {
+
+    const payload =
+      companyToApi(
+        companyData
+      );
+
+    try {
+      const { data } =
+        await client.patch(
+          `/companies/${companyId}/`,
+          payload
+        );
+
+      return data;
+
+    } catch (error) {
+
+      console.error(
+        "UPDATE COMPANY ERROR:",
+        error.response?.data ||
+        error
+      );
+
+      throw error;
+    }
+  };
+
+
+// ============================================================
+// DELETE COMPANY
+// ============================================================
+
+export const deleteCompany =
+  async (companyId) => {
+
+    await client.delete(
+      `/companies/${companyId}/`
+    );
+
+    return true;
+  };
+
+export const finishCompany = async (companyId) => {
+  const { data } = await client.post(`/companies/${companyId}/finish/`);
+  return data;
+};
+
+export const markVolunteerAttendance = async (applicationId, attendanceStatus) => {
+  const { data } = await client.patch(
+    `/volunteer/applications/${applicationId}/attendance/`,
+    { attendance_status: attendanceStatus }
+  );
+  return data;
+};
+
+export const recordVolunteerRoundResult = async (
+  applicationId,
+  roundId,
+  result
+) => {
+  const { data } = await client.patch(
+    `/volunteer/applications/${applicationId}/round-result/`,
+    { round_id: roundId, result }
+  );
+  return data;
+};
+
+
+// ============================================================
+// UPLOAD COMPANY FILE
+// ============================================================
+
+export const uploadCompanyFile =
+  async (
+    companyId,
+    files
+  ) => {
+
+    const formData =
+      new FormData();
+
+    const fileArray =
+      Array.isArray(files)
+        ? files
+        : [files];
+
+    fileArray
+      .filter(Boolean)
+      .forEach((file) => {
+        formData.append(
+          "files",
+          file
+        );
+      });
+
+    const { data } =
+      await client.post(
+        `/companies/${companyId}/upload-file/`,
+        formData,
+        {
+          headers: {
+            "Content-Type":
+              "multipart/form-data",
+          },
+        }
+      );
+
+    return data;
+  };
+
+
+// ============================================================
+// DELETE COMPANY FILE
+// ============================================================
+
+export const deleteFile =
+  async (
+    companyId,
+    fileId
+  ) => {
+
+    const { data } =
+      await client.delete(
+        `/companies/${companyId}/delete-file/${fileId}/`
+      );
+
+    return data;
+  };
+
+
+// ============================================================
+// STUDENT COMPANY DRIVES
+// STATIC STUDENT ID = 1
+// NO JWT
+// ============================================================
+
+export const getStudentDrives = async () => {
+  const { data } = await client.get("/student/company-drives/");
+
+  return data.results ?? data;
+};
+
+export const getStudentFeedbackDrives = async () => {
+  const { data } = await client.get("/student/company-drives/feedback/");
+  return data.results ?? data;
+};
+
+export const submitStudentDriveFeedback = async (feedback) => {
+  const { data } = await client.post(
+    "/student/company-drives/feedback/",
+    feedback
+  );
+  return data;
+};
+
+// ============================================================
+// STUDENT ELIGIBILITY
+// ============================================================
+
+export const checkEligibility =
+  async (companyId) => {
+
+    const { data } =
+      await client.get(
+        `/student/company-drives/${companyId}/eligibility/`,
+      );
+
+    return data;
+  };
+
+
+// ============================================================
+// STUDENT APPLY
+// ============================================================
+
+export const applyForDrive =
+  async (companyId, resumeFile = null) => {
+    const payload = new FormData();
+    if (resumeFile) {
+      payload.append("resume", resumeFile);
+    }
+
+    const { data } =
+      await client.post(
+        `/student/company-drives/${companyId}/apply/`,
+        payload,
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+        }
+      );
+
+    return data;
+  };
+
+export const fetchColleges = async () => {
+  const { data } = await client.get("/colleges/");
+  return data.results ?? data;
+};
+
+export const fetchDepartments = async () => {
+  const { data } = await client.get("/departments/");
+  return data.results ?? data;
+};
+
+
+// ============================================================
+// COMPANY API OBJECT
+// ============================================================
+
+export const companyApi = {
+
+  fetchCompanies,
+
+  getCompany,
+
+  getOpenDrives,
+
+  getDashboardStats,
+
+  createCompany,
+
+  updateCompany,
+
+  deleteCompany,
+
+  finishCompany,
+
+  markVolunteerAttendance,
+  recordVolunteerRoundResult,
+
+  uploadCompanyFile,
+
+  deleteFile,
+
+  getStudentDrives,
+  getStudentFeedbackDrives,
+  submitStudentDriveFeedback,
+
+  checkEligibility,
+
+  applyForDrive,
+
+  fetchDriveApplications: async (params = {}) => {
+    const { data } = await client.get("/drive-applications/", { params });
+    return data.results ?? data;
+  },
+
+  fetchDriveRounds: async (companyId) => {
+    const { data } = await client.get("/drive-rounds/", {
+      params: { company: companyId },
+    });
+    return data.results ?? data;
+  },
+
+  createDriveRound: async (round) => {
+    const { data } = await client.post("/drive-rounds/", round);
+    return data;
+  },
+
+  recordRoundResult: async (applicationId, roundId, result) => {
+    const { data } = await client.patch(
+      `/drive-applications/${applicationId}/round-result/`,
+      { round_id: roundId, result }
+    );
+    return data;
+  },
+
+  setDriveDecision: async (applicationId, outcome) => {
+    const { data } = await client.patch(
+      `/drive-applications/${applicationId}/decision/`,
+      { outcome }
+    );
+    return data;
+  },
+};
+
+
+// ============================================================
+// DEFAULT EXPORT
+// ============================================================
+// ============================================================
+// FEEDBACK COMPANIES
+// Completed drives + eligible for student ID 1
+// ============================================================
+
+export const getFeedbackCompanies = async () => {
+  try {
+    // Get all companies
+    const { data } = await client.get("/companies/");
+
+    const companies = data.results ?? data ?? [];
+
+    // Only completed drives
+    const completedCompanies = companies.filter(
+      (company) =>
+        company.drive_completed === true ||
+        company.drive_completed === "true" ||
+        company.drive_completed === "Yes"
+    );
+
+    // Check eligibility for student 1
+    const eligibleCompanies = [];
+
+    for (const company of completedCompanies) {
+      try {
+        const { data: eligibility } = await client.get(
+          `/student/company-drives/${company.id}/eligibility/`,
+          {
+            params: {
+              student_id: 1,
+            },
+          }
+        );
+
+        if (eligibility?.eligible === true) {
+          eligibleCompanies.push(company);
+        }
+      } catch (error) {
+        console.error(
+          `Eligibility check failed for company ${company.id}:`,
+          error
+        );
+      }
+    }
+
+    return eligibleCompanies;
+  } catch (error) {
+    console.error("Failed to fetch feedback companies:", error);
+    throw error;
+  }
+};
+
+export default companyApi;
+
+// These were previously raw axios calls with a hardcoded base URL and no
+// auth token — they always failed with 401. They now go through apiClient.
 export const fetchCompanyFiles = (companyId) =>
-  axios
-    .get(`${API_BASE}/company-files/`, { params: { company: companyId } })
+  client
+    .get("/companies/", { params: { company: companyId } })
     .then((res) => res.data);
 
-
 export const fetchCompanyById = (id) =>
-  axios.get(`${API_BASE}/companies/${id}/`).then((res) => res.data);
+  client.get(`/companies/${id}/`).then((res) => res.data);

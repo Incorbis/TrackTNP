@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
     FileText,
     Download,
@@ -11,6 +11,7 @@ import {
     Eye,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { departmentCoordinatorApi } from "../../../Utils/api/departmentCoordinatorAPI";
 
 // Inject custom animations
 if (typeof document !== "undefined") {
@@ -178,7 +179,7 @@ const CoordinatorOfferLetters = () => {
     const themeStyles = theme === "dark" ? getDarkTheme() : getLightTheme();
 
     // Mock student data with offer letters
-    const [students] = useState([
+    const [students, setStudents] = useState([
         {
             id: 1,
             name: "Rahul Sharma",
@@ -273,6 +274,41 @@ const CoordinatorOfferLetters = () => {
         },
     ]);
 
+    useEffect(() => {
+        let mounted = true;
+        Promise.all([
+            departmentCoordinatorApi.fetchStudents(),
+            departmentCoordinatorApi.fetchOfferLetters(),
+        ]).then(([studentRows, offerRows]) => {
+            if (!mounted) return;
+            const offersByStudent = offerRows.reduce((groups, offer) => {
+                (groups[offer.student_id] ||= []).push(offer);
+                return groups;
+            }, {});
+            setStudents(studentRows.map((student) => {
+                const offers = offersByStudent[student.id] || [];
+                const mappedOffers = offers.filter((offer) => offer.status !== "final").map((offer) => ({
+                    id: offer.id,
+                    company: offer.company,
+                    package: `${offer.package} LPA`,
+                    uploadDate: offer.created_at,
+                    file: offer.offer_letter_file,
+                }));
+                const final = offers.find((offer) => offer.status === "final");
+                return {
+                    id: student.id,
+                    name: `${student.first_name || ""} ${student.last_name || ""}`.trim(),
+                    email: student.student_email || student.user_email || "",
+                    year: student.year || "",
+                    division: student.department_name || "",
+                    offerLetters: mappedOffers,
+                    finalOffer: final ? { company: final.company, package: `${final.package} LPA`, uploadDate: final.created_at, file: final.joining_letter_file } : null,
+                };
+            }));
+        }).catch(() => {});
+        return () => { mounted = false; };
+    }, []);
+
     const stats = useMemo(() => {
         const totalStudents = students.length;
         const withOffers = students.filter((s) => s.offerLetters.length > 0).length;
@@ -303,8 +339,9 @@ const CoordinatorOfferLetters = () => {
         });
     }, [students, searchQuery, filterYear, filterDivision, letterType]);
 
-    const handleDownload = (studentName, fileName) => {
-        setDownloadModal({ isOpen: true, studentName, fileName });
+    const handleDownload = (studentName, fileName, fileUrl) => {
+        if (!fileUrl) return;
+        setDownloadModal({ isOpen: true, studentName, fileName, fileUrl });
     };
 
     return (
@@ -681,7 +718,8 @@ const CoordinatorOfferLetters = () => {
                                                             onClick={() =>
                                                                 handleDownload(
                                                                     student.name,
-                                                                    `${offer.company}_Offer_Letter.pdf`
+                                                                    `${offer.company}_Offer_Letter.pdf`,
+                                                                    offer.file
                                                                 )
                                                             }
                                                             className="p-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors"
@@ -695,7 +733,8 @@ const CoordinatorOfferLetters = () => {
                                                         onClick={() =>
                                                             handleDownload(
                                                                 student.name,
-                                                                `${student.finalOffer.company}_Final_Offer_Letter.pdf`
+                                                                `${student.finalOffer.company}_Final_Offer_Letter.pdf`,
+                                                                student.finalOffer.file
                                                             )
                                                         }
                                                         className="p-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
@@ -746,6 +785,17 @@ const CoordinatorOfferLetters = () => {
                         <div className="w-full mt-6 bg-slate-100 dark:bg-slate-800 rounded-full h-1.5 overflow-hidden">
                             <div className="bg-blue-600 h-full rounded-full animate-progress-indeterminate w-full origin-left"></div>
                         </div>
+                        {downloadModal.fileUrl && (
+                            <a
+                                href={downloadModal.fileUrl}
+                                target="_blank"
+                                rel="noreferrer"
+                                download={downloadModal.fileName}
+                                className="mt-5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+                            >
+                                Open uploaded document
+                            </a>
+                        )}
                     </div>
                 </Modal>
             </div>

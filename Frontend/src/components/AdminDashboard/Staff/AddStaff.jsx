@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import {
   Plus,
   Eye,
@@ -17,7 +17,8 @@ import {
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
 import {
-  fetchStaff, createStaff, updateStaff, deleteStaff,
+  fetchStaff, fetchColleges, fetchDepartments,
+  createStaff, updateStaff, deleteStaff,
 } from "../../../Utils/api/staffApi";
 
 // role/status mapping: frontend PascalCase <-> backend snake_case
@@ -25,37 +26,6 @@ const roleToApi = { CollegeCoordinator: "college_coordinator", DepartmentCoordin
 const roleFromApi = { college_coordinator: "CollegeCoordinator", department_coordinator: "DepartmentCoordinator" };
 const statusToApi = { Active: "active", Inactive: "inactive" };
 const statusFromApi = { active: "Active", inactive: "Inactive" };
-
-// Hardcoded colleges with IDs
-const collegeOptions = [
-  { id: 2, name: "Pimpri Chinchwad College of Engineering PCCOE" },
-  { id: 3, name: "Pimpri Chinchwad College of Engineering & Research PCCOER" },
-  { id: 4, name: "Nutan Maharashtra Institute of Engineering and Technology NMIET" },
-];
-
-// Hardcoded departments with IDs
-const departmentOptions = [
-  { id: 1, name: "Computer Engineering" },
-  { id: 2, name: "Mechanical Engineering" },
-  { id: 3, name: "Civil Engineering" },
-  { id: 4, name: "Electronics Engineering" },
-  { id: 5, name: "Information Technology" },
-  // Add more departments with their IDs from your database
-];
-
-// Helper to get college name from ID
-const getCollegeNameById = (id) => {
-  if (!id) return "";
-  const college = collegeOptions.find(c => c.id === parseInt(id));
-  return college ? college.name : "";
-};
-
-// Helper to get department name from ID
-const getDepartmentNameById = (id) => {
-  if (!id) return "";
-  const dept = departmentOptions.find(d => d.id === parseInt(id));
-  return dept ? dept.name : "";
-};
 
 const mapFromApi = (s) => ({
   id: s.id,
@@ -79,7 +49,7 @@ const mapToApi = (data) => {
     email: data.email,
     phone_number: data.phoneNumber,
     college: data.collegeId,          // Send ID
-    department: data.departmentId,    // Send ID
+    department: data.role === "DepartmentCoordinator" ? data.departmentId : null,
     role: roleToApi[data.role] || data.role,
     status: statusToApi[data.status] || data.status,
   };
@@ -90,8 +60,10 @@ const StaffDetailsManager = () => {
   const [staff, setStaff] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [collegeOptions, setCollegeOptions] = useState([]);
+  const [departmentOptions, setDepartmentOptions] = useState([]);
   
-  const loadStaff = async () => {
+  const loadStaff = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -103,10 +75,22 @@ const StaffDetailsManager = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadStaff();
+  }, [loadStaff]);
+
+  useEffect(() => {
+    Promise.all([fetchColleges(), fetchDepartments()])
+      .then(([colleges, departments]) => {
+        setCollegeOptions(colleges);
+        setDepartmentOptions(departments);
+      })
+      .catch((err) => {
+        console.error(err);
+        setError("Failed to load college and department options.");
+      });
   }, []);
   
   const [showModal, setShowModal] = useState(false);
@@ -248,8 +232,23 @@ const StaffDetailsManager = () => {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+      ...(name === "collegeId" ? { departmentId: "" } : {}),
+      ...(name === "role" && value === "CollegeCoordinator" ? { departmentId: "" } : {}),
+    }));
   };
+
+  const getCollegeNameById = (id) =>
+    collegeOptions.find((college) => String(college.id) === String(id))?.name || "";
+
+  const getDepartmentNameById = (id) =>
+    departmentOptions.find((department) => String(department.id) === String(id))?.name || "";
+
+  const departmentsForCollege = departmentOptions.filter(
+    (department) => String(department.college) === String(formData.collegeId)
+  );
 
   const handleSubmit = async () => {
     try {
@@ -260,7 +259,7 @@ const StaffDetailsManager = () => {
       }
 
       // Validate that a department is selected
-      if (!formData.departmentId) {
+      if (formData.role === "DepartmentCoordinator" && !formData.departmentId) {
         setError("Please select a department");
         return;
       }
@@ -279,8 +278,10 @@ const StaffDetailsManager = () => {
       setError(null);
     } catch (err) {
       console.error(err.response?.data || err);
-      setError(err.response?.data?.college?.[0] || 
-              err.response?.data?.department?.[0] || 
+      setError(err.response?.data?.email?.[0] ||
+              err.response?.data?.college?.[0] ||
+              err.response?.data?.department?.[0] ||
+              err.response?.data?.detail ||
               "Failed to save staff member. Check the form and try again.");
     }
   };
@@ -379,6 +380,8 @@ const StaffDetailsManager = () => {
                 </button>
               </div>
             </div>
+            {error && <p role="alert" className="mb-4 text-red-600">{error}</p>}
+            {loading && <p className="mb-4 text-slate-500">Loading staff...</p>}
             {/* Summary Statistics */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
               {[
@@ -816,6 +819,11 @@ const StaffDetailsManager = () => {
               ))}
             </select>
           )}
+          {!viewMode && collegeOptions.length === 0 && (
+            <p className="text-sm text-amber-600">
+              No colleges are configured. Add a college in Django admin before creating staff.
+            </p>
+          )}
         </div>
                 {/* Department - Show only for Department Coordinators */}
                  {formData.role === "DepartmentCoordinator" && (
@@ -838,12 +846,17 @@ const StaffDetailsManager = () => {
                 className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${themeStyles.inputDisabled} ${themeStyles.inputText} transition-all`}
               >
                 <option value="">Select a department</option>
-                {departmentOptions.map((dept) => (
+                {departmentsForCollege.map((dept) => (
                   <option key={dept.id} value={dept.id}>
                     {dept.name}
                   </option>
                 ))}
               </select>
+            )}
+            {!viewMode && departmentsForCollege.length === 0 && (
+              <p className="text-sm text-amber-600">
+                No departments are configured for this college.
+              </p>
             )}
           </div>
         )}

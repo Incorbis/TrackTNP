@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   TrendingUp,
   TrendingDown,
@@ -14,6 +14,8 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import { companyApi } from "../../../Utils/api/companyAPI";
+import { mapDriveApplication } from "../../../Utils/api/driveResults";
 
 const PlacementResultsManager = () => {
   const [theme, setTheme] = useState("light");
@@ -32,168 +34,104 @@ const PlacementResultsManager = () => {
   const [currentPage, setCurrentPage] = useState(0);
   const ITEMS_PER_PAGE = 15;
 
-  const [students, setStudents] = useState([
-    {
-      id: 1,
-      name: "Rahul Sharma",
-      college: "Engineering College",
-      department: "CS",
-      company: "Google",
-      package: 2500000,
-    },
-    {
-      id: 2,
-      name: "Priya Patel",
-      college: "Engineering College",
-      department: "IT",
-      company: "Microsoft",
-      package: 2200000,
-    },
-    {
-      id: 3,
-      name: "Amit Kumar",
-      college: "Arts & Science College",
-      department: "CS",
-      company: "Amazon",
-      package: 1800000,
-    },
-    {
-      id: 4,
-      name: "Sneha Desai",
-      college: "Engineering College",
-      department: "ENTC",
-      company: "Infosys",
-      package: 800000,
-    },
-    {
-      id: 5,
-      name: "Rohan Mehta",
-      college: "Commerce College",
-      department: "IT",
-      company: "TCS",
-      package: 600000,
-    },
-    {
-      id: 6,
-      name: "Anjali Singh",
-      college: "Engineering College",
-      department: "Mech",
-      company: "L&T",
-      package: 700000,
-    },
-    {
-      id: 7,
-      name: "Vikram Joshi",
-      college: "Arts & Science College",
-      department: "Civil",
-      company: "Wipro",
-      package: 550000,
-    },
-    {
-      id: 8,
-      name: "Kavita Reddy",
-      college: "Engineering College",
-      department: "CS",
-      company: "Meta",
-      package: 2800000,
-    },
-    {
-      id: 9,
-      name: "Arjun Nair",
-      college: "Commerce College",
-      department: "IT",
-      company: "Accenture",
-      package: 650000,
-    },
-    {
-      id: 10,
-      name: "Pooja Iyer",
-      college: "Engineering College",
-      department: "ENTC",
-      company: "Cognizant",
-      package: 720000,
-    },
-    {
-      id: 11,
-      name: "Karan Kapoor",
-      college: "Arts & Science College",
-      department: "Mech",
-      company: "Tech Mahindra",
-      package: 680000,
-    },
-    {
-      id: 12,
-      name: "Divya Pillai",
-      college: "Engineering College",
-      department: "CS",
-      company: "Apple",
-      package: 3200000,
-    },
-    {
-      id: 13,
-      name: "Sanjay Verma",
-      college: "Engineering College",
-      department: "IT",
-      company: "Oracle",
-      package: 1900000,
-    },
-    {
-      id: 14,
-      name: "Neha Gupta",
-      college: "Commerce College",
-      department: "IT",
-      company: "HCL",
-      package: 580000,
-    },
-    {
-      id: 15,
-      name: "Rajesh Kumar",
-      college: "Arts & Science College",
-      department: "CS",
-      company: "IBM",
-      package: 1200000,
-    },
-    {
-      id: 16,
-      name: "Meera Nair",
-      college: "Engineering College",
-      department: "ENTC",
-      company: "Samsung",
-      package: 1500000,
-    },
-    {
-      id: 17,
-      name: "Aditya Singh",
-      college: "Engineering College",
-      department: "Mech",
-      company: "Tata Motors",
-      package: 850000,
-    },
-    {
-      id: 18,
-      name: "Simran Kaur",
-      college: "Commerce College",
-      department: "IT",
-      company: "Capgemini",
-      package: 620000,
-    },
-    {
-      id: 19,
-      name: "Manish Yadav",
-      college: "Arts & Science College",
-      department: "Civil",
-      company: "L&T Constructions",
-      package: 600000,
-    },
-    {
-      id: 20,
-      name: "Riya Sharma",
-      college: "Engineering College",
-      department: "CS",
-      company: "Adobe",
-      package: 2400000,
-    },
-  ]);
+  const [students, setStudents] = useState([]);
+  const [companies, setCompanies] = useState([]);
+  const [selectedRoundCompany, setSelectedRoundCompany] = useState("");
+  const [roundName, setRoundName] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [apiError, setApiError] = useState("");
+
+  const loadResults = async () => {
+    try {
+      setLoading(true);
+      setApiError("");
+      const [applications, companyList] = await Promise.all([
+        companyApi.fetchDriveApplications(),
+        companyApi.fetchCompanies(),
+      ]);
+      setStudents(applications.map(mapDriveApplication));
+      setCompanies(companyList);
+    } catch (error) {
+      setApiError(
+        error.response?.data?.detail ||
+        error.message ||
+        "Could not load drive results."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadResults();
+  }, []);
+
+  const replaceApplication = (application) => {
+    const updated = mapDriveApplication(application);
+    setStudents((current) =>
+      current.map((student) =>
+        student.applicationId === updated.applicationId ? updated : student
+      )
+    );
+  };
+
+  const handleRoundResult = async (student, round, result) => {
+    try {
+      setSaving(true);
+      setApiError("");
+      replaceApplication(
+        await companyApi.recordRoundResult(student.applicationId, round.id, result)
+      );
+    } catch (error) {
+      setApiError(error.response?.data?.detail || "Could not save this round result.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDecision = async (student, outcome) => {
+    try {
+      setSaving(true);
+      setApiError("");
+      replaceApplication(
+        await companyApi.setDriveDecision(student.applicationId, outcome)
+      );
+    } catch (error) {
+      setApiError(error.response?.data?.detail || "Could not save the final decision.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateRound = async (event) => {
+    event.preventDefault();
+    if (!selectedRoundCompany || !roundName.trim()) return;
+    try {
+      setSaving(true);
+      setApiError("");
+      const existingRounds = await companyApi.fetchDriveRounds(selectedRoundCompany);
+      const sequence = existingRounds.reduce(
+        (maximum, round) => Math.max(maximum, round.sequence),
+        0
+      ) + 1;
+      await companyApi.createDriveRound({
+        company: Number(selectedRoundCompany),
+        name: roundName.trim(),
+        sequence,
+      });
+      setRoundName("");
+      await loadResults();
+    } catch (error) {
+      setApiError(
+        error.response?.data?.name?.[0] ||
+        error.response?.data?.detail ||
+        "Could not create this drive round."
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const toggleTheme = () => setTheme(theme === "light" ? "dark" : "light");
 
@@ -274,12 +212,22 @@ const PlacementResultsManager = () => {
   const themeStyles = isDarkTheme ? getDarkTheme() : getLightTheme();
 
   const stats = useMemo(() => {
-    const packages = students.map((s) => s.package);
-    const total = students.length;
-    const highest = Math.max(...packages);
-    const lowest = Math.min(...packages);
-    const average = packages.reduce((a, b) => a + b, 0) / total;
-    return { total, highest, lowest, average };
+    const placed = students.filter((student) => student.outcome === "placement");
+    const packages = placed.map((student) => student.package).filter((value) => value > 0);
+    const total = placed.length;
+    const highest = packages.length ? Math.max(...packages) : 0;
+    const lowest = packages.length ? Math.min(...packages) : 0;
+    const average = packages.length
+      ? packages.reduce((sum, value) => sum + value, 0) / packages.length
+      : 0;
+    return {
+      total,
+      highest,
+      lowest,
+      average,
+      internships: students.filter((student) => student.outcome === "internship").length,
+      ready: students.filter((student) => student.readyForDecision).length,
+    };
   }, [students]);
 
   const formatCurrency = (amount) => {
@@ -301,7 +249,7 @@ const PlacementResultsManager = () => {
           ? student.package >= 1500000
           : filters.packageRange === "medium"
           ? student.package >= 800000 && student.package < 1500000
-          : student.package < 800000;
+          : student.package > 0 && student.package < 800000;
       const matchesCompany =
         filters.company === "all" ? true : student.company === filters.company;
       const matchesCollege =
@@ -330,15 +278,18 @@ const PlacementResultsManager = () => {
   }, [filteredStudents]);
 
   const getCollegeStats = (students) => {
-    const packages = students.map((s) => s.package);
-    const highest = Math.max(...packages);
-    const average = packages.reduce((a, b) => a + b, 0) / students.length;
-    return { highest, average, count: students.length };
+    const placements = students.filter((student) => student.outcome === "placement");
+    const packages = placements.map((student) => student.package).filter((value) => value > 0);
+    const highest = packages.length ? Math.max(...packages) : 0;
+    const average = packages.length
+      ? packages.reduce((sum, value) => sum + value, 0) / packages.length
+      : 0;
+    return { highest, average, count: placements.length };
   };
 
   const uniqueCompanies = [...new Set(students.map((s) => s.company))];
   const uniqueColleges = [...new Set(students.map((s) => s.college))];
-  const departments = ["CS", "IT", "Mech", "Civil", "ENTC"];
+  const departments = [...new Set(students.map((student) => student.department))];
 
   const handleResetFilters = () => {
     setFilters({
@@ -408,6 +359,124 @@ const PlacementResultsManager = () => {
             </button>
           </div>
         </div>
+
+        <section className={`${themeStyles.cardBg} border ${themeStyles.cardBorder} rounded-2xl ${themeStyles.cardShadow} p-6 mb-8`}>
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-5">
+            <div>
+              <h2 className={`text-xl font-bold ${themeStyles.textPrimary}`}>Drive rounds and final decisions</h2>
+              <p className={`text-sm ${themeStyles.textSecondary} mt-1`}>
+                Add rounds for a drive, record each candidate’s result, then finalize eligible outcomes.
+              </p>
+            </div>
+            <form onSubmit={handleCreateRound} className="flex flex-col sm:flex-row gap-2">
+              <select
+                aria-label="Drive for new round"
+                value={selectedRoundCompany}
+                onChange={(event) => setSelectedRoundCompany(event.target.value)}
+                className={`px-3 py-2 rounded-lg border ${themeStyles.inputBorder} ${themeStyles.inputBg} ${themeStyles.textPrimary}`}
+                required
+              >
+                <option value="">Select a drive</option>
+                {companies.map((company) => (
+                  <option key={company.id} value={company.id}>{company.company_name}</option>
+                ))}
+              </select>
+              <input
+                aria-label="New round name"
+                value={roundName}
+                onChange={(event) => setRoundName(event.target.value)}
+                placeholder="Round name"
+                maxLength={100}
+                className={`px-3 py-2 rounded-lg border ${themeStyles.inputBorder} ${themeStyles.inputBg} ${themeStyles.textPrimary}`}
+                required
+              />
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-4 py-2 rounded-lg bg-blue-600 text-white font-medium disabled:opacity-60"
+              >
+                Add round
+              </button>
+            </form>
+          </div>
+          {apiError && (
+            <p className="mb-4 text-sm text-red-600" role="alert">{apiError}</p>
+          )}
+          <div className="flex flex-wrap gap-4 mb-4 text-sm">
+            <span className={themeStyles.textSecondary}>Applications: <strong className={themeStyles.textPrimary}>{students.length}</strong></span>
+            <span className={themeStyles.textSecondary}>Ready (all rounds passed): <strong className={themeStyles.textPrimary}>{stats.ready}</strong></span>
+            <span className={themeStyles.textSecondary}>Internships: <strong className={themeStyles.textPrimary}>{stats.internships}</strong></span>
+          </div>
+          {loading ? (
+            <p className={`py-8 text-center ${themeStyles.textSecondary}`}>Loading drive applications…</p>
+          ) : students.length === 0 ? (
+            <p className={`py-8 text-center ${themeStyles.textSecondary}`}>No student applications have been submitted yet.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[1000px] text-sm">
+                <thead className={themeStyles.tableHeaderBg}>
+                  <tr>
+                    {["Student", "College / Department", "Drive", "Rounds", "Final outcome"].map((heading) => (
+                      <th key={heading} className={`px-3 py-3 text-left font-semibold ${themeStyles.textPrimary}`}>{heading}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className={`divide-y ${themeStyles.dividerBorder}`}>
+                  {students.map((student) => (
+                    <tr key={student.applicationId} className={themeStyles.tableRowHover}>
+                      <td className={`px-3 py-3 ${themeStyles.textPrimary}`}>
+                        <div className="font-medium">{student.name}</div>
+                        <div className={`text-xs ${themeStyles.textTertiary}`}>{student.prn || ""}</div>
+                      </td>
+                      <td className={`px-3 py-3 ${themeStyles.textSecondary}`}>
+                        {student.college}<div className="text-xs">{student.department}</div>
+                      </td>
+                      <td className={`px-3 py-3 ${themeStyles.textPrimary}`}>{student.company}</td>
+                      <td className="px-3 py-3">
+                        {student.rounds.length ? (
+                          <div className="flex flex-wrap gap-2">
+                            {student.rounds.map((round) => (
+                              <label key={round.id} className={`flex items-center gap-1 rounded-lg border ${themeStyles.inputBorder} px-2 py-1`}>
+                                <span className={themeStyles.textSecondary}>{round.name}</span>
+                                <select
+                                  aria-label={`${student.name}: ${round.name} result`}
+                                  value={round.result}
+                                  disabled={saving}
+                                  onChange={(event) => handleRoundResult(student, round, event.target.value)}
+                                  className={`${themeStyles.inputBg} ${themeStyles.textPrimary} rounded`}
+                                >
+                                  <option value="pending">Pending</option>
+                                  <option value="passed">Passed</option>
+                                  <option value="failed">Failed</option>
+                                </select>
+                              </label>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className={themeStyles.textTertiary}>No rounds configured</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-3">
+                        <select
+                          aria-label={`${student.name}: final outcome`}
+                          value={student.outcome}
+                          disabled={saving}
+                          onChange={(event) => handleDecision(student, event.target.value)}
+                          className={`rounded-lg border ${themeStyles.inputBorder} ${themeStyles.inputBg} ${themeStyles.textPrimary} px-2 py-1`}
+                        >
+                          <option value="pending">Pending</option>
+                          <option value="internship" disabled={!student.readyForDecision}>Internship</option>
+                          <option value="placement" disabled={!student.readyForDecision}>Placement</option>
+                          <option value="not_selected" disabled={!student.rounds.length || student.rounds.some((round) => round.result === "pending")}>Not selected</option>
+                        </select>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
         {/* Summary Statistics */}
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-6 mb-10">
