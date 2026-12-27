@@ -17,8 +17,14 @@ from api.views import (
 )
 from api.views.auth_views import LoginView, LogoutView
 from rest_framework_simplejwt.views import TokenRefreshView
-from api.views.volunteer_views import VolunteerSelfView
+from api.views.volunteer_views import (
+    VolunteerAttendanceView,
+    VolunteerRoundResultView,
+    VolunteerSelfView,
+)
 from api.views.org_views import CollegeViewSet, DepartmentViewSet
+from api.views.staff_views import StaffSelfView
+from api.views.coordinator_views import CoordinatorOfferLetterView
 from api.views.admin_student_views import AdminStudentViewSet
 from api.views.student_views import StudentProfileCompleteView
 from api.views.overview_views import AdminOverviewStatsView
@@ -102,9 +108,21 @@ urlpatterns = [
     path("auth/refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("volunteer/me/", VolunteerSelfView.as_view(), name="volunteer-self"),
+    path(
+        "volunteer/applications/<int:application_id>/attendance/",
+        VolunteerAttendanceView.as_view(),
+        name="volunteer-application-attendance",
+    ),
+    path(
+        "volunteer/applications/<int:application_id>/round-result/",
+        VolunteerRoundResultView.as_view(),
+        name="volunteer-application-round-result",
+    ),
     path("students/complete-profile/", StudentProfileCompleteView.as_view(), name="student-complete-profile"),
     path("student/overview-stats/", StudentOverviewStatsView.as_view(), name="student-overview-stats"),
     path("admin/overview-stats/", AdminOverviewStatsView.as_view(), name="admin-overview-stats"),
+    path("staff/me/", StaffSelfView.as_view(), name="staff-self"),
+    path("coordinator/offer-letters/", CoordinatorOfferLetterView.as_view(), name="coordinator-offer-letters"),
     path(
         "",
         include(router.urls),

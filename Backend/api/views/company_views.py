@@ -1,5 +1,7 @@
-from django.db.models import Exists, OuterRef, Sum, F
+from django.db.models import Exists, OuterRef, Sum, F, Q
 from django.db import transaction
+from django.shortcuts import get_object_or_404
+from django.utils import timezone
 
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -10,6 +12,8 @@ from api.models import (
     CompanyFile,
     DriveApplication,
     Student,
+    StudentDriveFeedback,
+    Staff,
 )
 
 from api.serializers import (
@@ -18,6 +22,7 @@ from api.serializers import (
     CompanyFileSerializer,
     DashboardStatsSerializer,
     StudentCompanyDriveSerializer,
+    StudentDriveFeedbackSerializer,
 )
 from api.permissions import IsAdminOrStaff, IsStudent
 
@@ -41,13 +46,21 @@ def check_student_company_eligibility(student, company):
     # ----------------------------------------------------
 
     if company.eligible_batch_years:
+        eligible_years = {str(year).strip() for year in company.eligible_batch_years}
+        student_year = str(student.year).strip()
+        matches_academic_year = student_year in eligible_years
 
-        eligible_years = [
-            str(year)
-            for year in company.eligible_batch_years
-        ]
+        # Existing drives store graduating calendar years (for example
+        # 2026-2028), while Student.year stores the current academic year
+        # (1-4). Support both representations during the transition.
+        matches_graduating_year = False
+        if not matches_academic_year and student_year.isdigit():
+            drive_year = getattr(company, "year", None)
+            if drive_year and 1 <= int(student_year) <= 4:
+                graduating_year = int(drive_year) + 4 - int(student_year)
+                matches_graduating_year = str(graduating_year) in eligible_years
 
-        if str(student.year) not in eligible_years:
+        if not matches_academic_year and not matches_graduating_year:
 
             reasons.append(
                 "Student batch is not eligible."
@@ -58,17 +71,19 @@ def check_student_company_eligibility(student, company):
     # ----------------------------------------------------
 
     if company.eligible_branches:
+        normalize = lambda value: str(value or "").strip().casefold()
+        eligible_branches = {
+            normalize(branch) for branch in company.eligible_branches
+        }
+        department = student.department
+        student_branches = {
+            normalize(department.name),
+            normalize(department.code),
+            normalize(department),
+            normalize(department.id),
+        }
 
-        eligible_branches = [
-            str(branch)
-            for branch in company.eligible_branches
-        ]
-
-        student_branch = str(
-            student.department
-        )
-
-        if student_branch not in eligible_branches:
+        if not eligible_branches.intersection(student_branches):
 
             reasons.append(
                 "Student branch is not eligible."
@@ -79,17 +94,19 @@ def check_student_company_eligibility(student, company):
     # ----------------------------------------------------
 
     if company.eligible_colleges:
+        normalize = lambda value: str(value or "").strip().casefold()
+        eligible_colleges = {
+            normalize(college) for college in company.eligible_colleges
+        }
+        college = student.college
+        student_colleges = {
+            normalize(college.name),
+            normalize(college.code),
+            normalize(college),
+            normalize(college.id),
+        }
 
-        eligible_colleges = [
-            str(college)
-            for college in company.eligible_colleges
-        ]
-
-        student_college = str(
-            student.college
-        )
-
-        if student_college not in eligible_colleges:
+        if not eligible_colleges.intersection(student_colleges):
 
             reasons.append(
                 "Student college is not eligible."
@@ -167,9 +184,14 @@ def check_student_company_eligibility(student, company):
                 semester_results.count()
             )
 
-            if average_cgpa < float(
-                company.cgpa_criteria
-            ):
+            cgpa_criteria = float(company.cgpa_criteria)
+            # Some older company rows stored CGPA as a percentage-like value
+            # (for example 70 for 7.0). Semester SGPA/CGPA is on a 10-point
+            # scale, so normalize that legacy representation before compare.
+            if cgpa_criteria > 10:
+                cgpa_criteria /= 10
+
+            if average_cgpa < cgpa_criteria:
 
                 reasons.append(
                     "CGPA does not meet the criteria."
@@ -197,6 +219,14 @@ def check_student_company_eligibility(student, company):
     }
 
 
+def close_expired_registrations():
+    """Persist closed status once a registration end date has passed."""
+    Company.objects.filter(
+        registration_status="open",
+        reg_end_date__lt=timezone.localdate(),
+    ).update(registration_status="closed")
+
+
 
 # ============================================================
 # COMPANY VIEWSET
@@ -207,6 +237,31 @@ class CompanyViewSet(viewsets.ModelViewSet):
     queryset = Company.objects.all().order_by("-date")
     serializer_class = CompanySerializer
     permission_classes = [IsAdminOrStaff]
+
+    def get_queryset(self):
+        close_expired_registrations()
+        queryset = super().get_queryset()
+        user = self.request.user
+        if user.role in {"college_coordinator", "department_coordinator"}:
+            staff = Staff.objects.filter(user=user, status="active").select_related("college").first()
+            if staff:
+                values = [str(staff.college_id), staff.college.name, staff.college.code]
+                college_match = Q(applications__student__college_id=staff.college_id)
+                for value in values:
+                    college_match |= Q(eligible_colleges__contains=[value])
+                if user.role == "department_coordinator" and staff.department_id:
+                    department = staff.department
+                    department_values = [str(staff.department_id), department.name, department.code]
+                    branch_match = Q(applications__student__department_id=staff.department_id)
+                    for value in department_values:
+                        branch_match |= Q(eligible_branches__contains=[value])
+                    department_match = Q(applications__student__department_id=staff.department_id)
+                    for value in values:
+                        department_match |= Q(eligible_colleges__contains=[value]) & branch_match
+                    queryset = queryset.filter(department_match).distinct()
+                else:
+                    queryset = queryset.filter(college_match).distinct()
+        return queryset
 
     # --------------------------------------------------------
     # Select Serializer
@@ -259,6 +314,26 @@ class CompanyViewSet(viewsets.ModelViewSet):
         serializer = DashboardStatsSerializer(data)
 
         return Response(serializer.data)
+
+    @action(detail=True, methods=["post"], url_path="finish")
+    def finish(self, request, pk=None):
+        """Close a drive and move it into the completed-drive lifecycle."""
+        company = self.get_object()
+
+        if not company.drive_completed or company.registration_status != "closed":
+            company.drive_completed = True
+            company.registration_status = "closed"
+            company.save(
+                update_fields=[
+                    "drive_completed",
+                    "registration_status",
+                    "updated_at",
+                ]
+            )
+
+        return Response(
+            CompanySerializer(company, context={"request": request}).data
+        )
 
     # --------------------------------------------------------
     # Upload Multiple Files
@@ -379,6 +454,8 @@ class StudentCompanyDriveViewSet(viewsets.ViewSet):
 
     def list(self, request):
 
+        close_expired_registrations()
+
         student = self.get_student(request)
 
         if student is None:
@@ -404,7 +481,7 @@ class StudentCompanyDriveViewSet(viewsets.ViewSet):
             )
         ).order_by("-date")
 
-        eligible_companies = []
+        student_companies = []
 
         for company in companies:
 
@@ -413,18 +490,16 @@ class StudentCompanyDriveViewSet(viewsets.ViewSet):
                 company
             )
 
-            if result["eligible"]:
-
-                eligible_companies.append(
-                    company
-                )
+            company.is_eligible = result["eligible"]
+            company.eligibility_reasons = result["reasons"]
+            student_companies.append(company)
 
         # ----------------------------------------------------
         # Serialize
         # ----------------------------------------------------
 
         serializer = StudentCompanyDriveSerializer(
-            eligible_companies,
+            student_companies,
             many=True,
             context={
                 "request": request
@@ -434,6 +509,65 @@ class StudentCompanyDriveViewSet(viewsets.ViewSet):
         return Response(
             serializer.data
         )
+
+    @action(detail=False, methods=["get", "post"], url_path="feedback")
+    def feedback(self, request):
+        """Completed drives attended by the logged-in student, with feedback."""
+        student = self.get_student(request)
+        if student is None:
+            return Response({"detail": "Student not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        if request.method == "POST":
+            company_id = request.data.get("company")
+            application = get_object_or_404(
+                DriveApplication.objects.select_related("company"),
+                company_id=company_id,
+                student=student,
+            )
+            if not application.company.drive_completed or application.attendance_status != "present":
+                return Response(
+                    {"detail": "Only students marked present can submit drive feedback."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            feedback_serializer = StudentDriveFeedbackSerializer(
+                data={
+                    "rating": request.data.get("rating"),
+                    "package_value": request.data.get("package_value", ""),
+                    "number_of_rounds": request.data.get("number_of_rounds") or None,
+                    "rounds_info": request.data.get("rounds_info", ""),
+                    "job_profile": request.data.get("job_profile", ""),
+                    "preparation": request.data.get("preparation", ""),
+                }
+            )
+            feedback_serializer.is_valid(raise_exception=True)
+            feedback, _ = StudentDriveFeedback.objects.update_or_create(
+                application=application,
+                defaults=feedback_serializer.validated_data,
+            )
+            serializer = StudentDriveFeedbackSerializer(feedback)
+            return Response(serializer.data, status=status.HTTP_200_OK)
+
+        companies = Company.objects.filter(
+            drive_completed=True,
+            applications__student=student,
+            applications__attendance_status="present",
+        ).annotate(
+            has_applied=Exists(
+                DriveApplication.objects.filter(company_id=OuterRef("pk"), student=student)
+            )
+        ).distinct().order_by("-date")
+        for company in companies:
+            result = self.check_company_eligibility(student, company)
+            company.is_eligible = result["eligible"]
+            company.eligibility_reasons = result["reasons"]
+            company.feedback_completed = StudentDriveFeedback.objects.filter(
+                application__company=company,
+                application__student=student,
+            ).exists()
+        serializer = StudentCompanyDriveSerializer(
+            companies, many=True, context={"request": request}
+        )
+        return Response(serializer.data)
 
     # ========================================================
     # CHECK SINGLE COMPANY ELIGIBILITY
@@ -521,6 +655,7 @@ class StudentCompanyDriveViewSet(viewsets.ViewSet):
         request,
         pk=None
     ):
+        close_expired_registrations()
         try:
             student = Student.objects.get(user=request.user)
         except Student.DoesNotExist:
@@ -562,6 +697,16 @@ class StudentCompanyDriveViewSet(viewsets.ViewSet):
                 {
                     "detail":
                     "Registration for this drive is closed."
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        resume_file = request.FILES.get("resume")
+        if company.resume_required == "required" and not resume_file:
+            return Response(
+                {
+                    "detail": "A resume is required for this drive.",
+                    "resume_required": True,
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )
@@ -615,6 +760,9 @@ class StudentCompanyDriveViewSet(viewsets.ViewSet):
                 company=company,
                 student=student,
             )
+            if resume_file:
+                application.resume_file = resume_file
+                application.save(update_fields=["resume_file", "updated_at"])
             if created:
                 Company.objects.filter(pk=company.pk).update(total_registered=F("total_registered") + 1)
 

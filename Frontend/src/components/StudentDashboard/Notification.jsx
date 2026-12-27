@@ -84,7 +84,15 @@ export default function VolunteerNotifications({ userType = 'student' }) {
 
       const data = await notificationsApi.list();
 
-      setNotifications(Array.isArray(data) ? data : []);
+       const nextNotifications = Array.isArray(data) ? data : [];
+       setNotifications(nextNotifications);
+       setReadNotifications(
+         new Set(
+           nextNotifications
+             .filter((notification) => notification.isRead === true)
+             .map((notification) => notification.id)
+         )
+       );
 
     } catch (err) {
       console.error('Failed to fetch notifications:', err);

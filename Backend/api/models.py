@@ -98,18 +98,15 @@ class Student(models.Model):
         ('active', 'Active'),
         ('inactive', 'Inactive'),
     ]
-    YEAR_CHOICES = [
-        ('1', 'First Year'),
-        ('2', 'Second Year'),
-        ('3', 'Third Year'),
-        ('4', 'Fourth Year'),
-    ]
+    # Batch years are validated as four-digit years by the serializer so the
+    # list does not become stale as new graduating batches are added.
+    YEAR_CHOICES = []
     
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='student_profile')
     prn_number = models.CharField(max_length=50, unique=True)
     college = models.ForeignKey(College, on_delete=models.CASCADE, related_name='students')
     department = models.ForeignKey(Department, on_delete=models.CASCADE, related_name='students')
-    year = models.CharField(max_length=1, choices=YEAR_CHOICES)
+    year = models.CharField(max_length=4, choices=YEAR_CHOICES)
     
     # Personal Details
     first_name = models.CharField(max_length=100)
@@ -390,6 +387,12 @@ class Company(models.Model):
 
 
 class DriveApplication(models.Model):
+    ATTENDANCE_STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("present", "Present"),
+        ("absent", "Absent"),
+    ]
+
     OUTCOME_CHOICES = [
         ("pending", "Pending"),
         ("internship", "Internship"),
@@ -399,7 +402,13 @@ class DriveApplication(models.Model):
 
     company = models.ForeignKey(Company, on_delete=models.CASCADE, related_name="applications")
     student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name="drive_applications")
+    attendance_status = models.CharField(
+        max_length=10,
+        choices=ATTENDANCE_STATUS_CHOICES,
+        default="pending",
+    )
     outcome = models.CharField(max_length=20, choices=OUTCOME_CHOICES, default="pending")
+    resume_file = models.FileField(upload_to="drive_resumes/", null=True, blank=True)
     finalized_by = models.ForeignKey(
         User, on_delete=models.SET_NULL, null=True, blank=True, related_name="drive_decisions"
     )
@@ -416,6 +425,28 @@ class DriveApplication(models.Model):
 
     def __str__(self):
         return f"{self.student.prn_number} - {self.company.company_name}"
+
+
+class StudentDriveFeedback(models.Model):
+    application = models.OneToOneField(
+        DriveApplication,
+        on_delete=models.CASCADE,
+        related_name="feedback",
+    )
+    rating = models.PositiveSmallIntegerField()
+    package_value = models.CharField(max_length=100, blank=True)
+    number_of_rounds = models.PositiveSmallIntegerField(null=True, blank=True)
+    rounds_info = models.TextField(blank=True)
+    job_profile = models.CharField(max_length=200, blank=True)
+    preparation = models.TextField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "student_drive_feedback"
+
+    def __str__(self):
+        return f"{self.application.student.prn_number} - {self.application.company.company_name}"
 
 
 class DriveRound(models.Model):

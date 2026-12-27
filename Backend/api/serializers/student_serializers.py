@@ -87,6 +87,14 @@ class StudentAdminSerializer(StudentAdminListSerializer):
     def validate_student_mobile(self, value):
         return normalize_phone_number(value)
 
+    def validate_year(self, value):
+        value = str(value).strip()
+        if value in {"1", "2", "3", "4"}:
+            return value
+        if len(value) != 4 or not value.isdigit():
+            raise serializers.ValidationError("Batch year must be a four-digit year.")
+        return value
+
     def validate(self, attrs):
         college = attrs.get("college", getattr(self.instance, "college", None))
         department = attrs.get("department", getattr(self.instance, "department", None))

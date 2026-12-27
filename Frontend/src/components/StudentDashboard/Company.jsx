@@ -99,6 +99,8 @@ export default function StudentCompany() {
   const [eligibilityLoading, setEligibilityLoading] =
     useState(false);
 
+  const [resumeFile, setResumeFile] = useState(null);
+
 
   // ==========================================================
   // FETCH COMPANY DRIVES
@@ -285,6 +287,7 @@ export default function StudentCompany() {
 
   const handleViewDetails = async (company) => {
     setApplyMessage("");
+    setResumeFile(null);
 
     setSelectedCompany(company);
 
@@ -304,7 +307,7 @@ export default function StudentCompany() {
   // APPLY
   // ==========================================================
 
-  const handleApply = async (company) => {
+  const handleApply = async (company, selectedResume = resumeFile) => {
     if (!company) return;
 
     if (!company.isEligible) {
@@ -315,6 +318,18 @@ export default function StudentCompany() {
       return;
     }
 
+    const resumeRequired =
+      company.resume_required === "required" ||
+      company.resumeRequired === "required";
+
+    if (resumeRequired && !selectedResume) {
+      if (!showDetails) {
+        await handleViewDetails(company);
+      }
+      setApplyMessage("Please attach your resume before applying.");
+      return;
+    }
+
     try {
       setApplyingId(company.id);
 
@@ -322,7 +337,8 @@ export default function StudentCompany() {
 
       const response =
         await companyApi.applyForDrive(
-          company.id
+          company.id,
+          selectedResume
         );
 
       /*
@@ -357,6 +373,7 @@ export default function StudentCompany() {
         response?.message ||
         "Application submitted successfully."
       );
+      setResumeFile(null);
 
     } catch (err) {
       console.error(
@@ -1367,6 +1384,25 @@ export default function StudentCompany() {
 
                 )}
 
+
+              {(selectedCompany.resume_required === "required" ||
+                selectedCompany.resumeRequired === "required") &&
+                !selectedCompany.hasApplied && (
+                  <div className="mb-4 rounded-xl border border-blue-100 bg-blue-50 p-4">
+                    <label className="block text-sm font-medium text-blue-900">
+                      Resume required to apply
+                      <input
+                        type="file"
+                        accept=".pdf,.doc,.docx"
+                        onChange={(event) => setResumeFile(event.target.files?.[0] || null)}
+                        className="mt-2 block w-full text-sm text-blue-900"
+                      />
+                    </label>
+                    {resumeFile && (
+                      <p className="mt-2 text-xs text-blue-700">Selected: {resumeFile.name}</p>
+                    )}
+                  </div>
+                )}
 
               {/* ==================================================
                   APPLY MESSAGE

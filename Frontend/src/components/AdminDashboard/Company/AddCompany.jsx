@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Plus,
   Eye,
@@ -13,6 +13,7 @@ import {
   ArrowLeft,
   AlertTriangle,
   BarChart3,
+  CheckCircle2,
   MapPin,
   DollarSign,
   Award,
@@ -29,10 +30,12 @@ import {
   createCompany,
   updateCompany,
   deleteCompany,
+  finishCompany,
   uploadCompanyFile,
   companyFromApi,
   fetchColleges,
   fetchDepartments,
+  companyApi,
 } from "../../../Utils/api/companyAPI";
 
 /* ============================================================
@@ -96,17 +99,6 @@ const RESUME_OPTIONS = [
   {
     value: "not_required",
     label: "Not Required",
-  },
-];
-
-const REGISTRATION_STATUS = [
-  {
-    value: "open",
-    label: "Open",
-  },
-  {
-    value: "closed",
-    label: "Closed",
   },
 ];
 
@@ -298,12 +290,9 @@ const getEmptyFormData = () => ({
    */
   resumeRequired: "required",
 
-  /*
-   * Backend value.
-   */
-  registrationStatus: "open",
+  roundCount: "1",
 
-  driveCompleted: "No",
+  roundNames: ["Round 1"],
 });
 
 /* ============================================================
@@ -344,16 +333,12 @@ const normalizeCompanyForForm = (company, colleges = []) => {
       company.resumeRequired
     ),
 
-    registrationStatus: findValue(
-      REGISTRATION_STATUS,
-      company.registrationStatus
-    ),
+    roundCount: String(company.roundCount || 1),
 
-    driveCompleted:
-      company.driveCompleted === true ||
-      company.driveCompleted === "Yes"
-        ? "Yes"
-        : "No",
+    roundNames:
+      company.roundNames?.length > 0
+        ? company.roundNames
+        : ["Round 1"],
   };
 };
 
@@ -684,6 +669,8 @@ const CompanyManager = () => {
 
   const [deleting, setDeleting] = useState(false);
 
+  const [finishingId, setFinishingId] = useState(null);
+
   const [loadError, setLoadError] = useState("");
 
   const [saveError, setSaveError] = useState("");
@@ -730,9 +717,15 @@ const CompanyManager = () => {
       },
     ]);
 
+  const [finalCandidates, setFinalCandidates] = useState([]);
+  const [finalCandidatesLoading, setFinalCandidatesLoading] = useState(false);
+  const [finalCandidatesError, setFinalCandidatesError] = useState("");
+
   const [formData, setFormData] =
     useState(getEmptyFormData());
 
+  // Batch values are graduating calendar years. The backend also accepts
+  // academic-year values (1-4) for compatibility with older records.
   const currentYear = new Date().getFullYear();
   const batchYears = Array.from(
     { length: 5 },
@@ -805,42 +798,6 @@ const CompanyManager = () => {
   }, []);
 
   /* ============================================================
-     STATISTICS
-     ============================================================ */
-
-  const stats = useMemo(() => {
-    const total = companies.length;
-
-    const openDrives = companies.filter(
-      (company) =>
-        company.registrationStatus === "Open"
-    ).length;
-
-    const completed = companies.filter(
-      (company) =>
-        company.driveCompleted === "Yes"
-    ).length;
-
-    const totalPlacements =
-      companies.reduce(
-        (sum, company) =>
-          sum +
-          (parseInt(
-            company.totalSelected,
-            10
-          ) || 0),
-        0
-      );
-
-    return {
-      total,
-      openDrives,
-      completed,
-      totalPlacements,
-    };
-  }, [companies]);
-
-  /* ============================================================
      RESET
      ============================================================ */
 
@@ -896,6 +853,29 @@ function handleInputChange(event) {
       };
     });
 
+    return;
+  }
+
+  if (name === "roundCount") {
+    const count = Math.max(1, Math.min(20, Number(value) || 1));
+    setFormData((previous) => ({
+      ...previous,
+      roundCount: String(count),
+      roundNames: Array.from(
+        { length: count },
+        (_, index) => previous.roundNames?.[index] || `Round ${index + 1}`
+      ),
+    }));
+    return;
+  }
+
+  if (name.startsWith("roundName-")) {
+    const index = Number(name.replace("roundName-", ""));
+    setFormData((previous) => {
+      const roundNames = [...(previous.roundNames || [])];
+      roundNames[index] = value;
+      return { ...previous, roundNames };
+    });
     return;
   }
 
@@ -1139,11 +1119,51 @@ function handleInputChange(event) {
       normalizeCompanyForForm(fullCompany, collegeOptions)
     );
 
+    setFinalCandidatesLoading(true);
+    setFinalCandidatesError("");
+    try {
+      const applications = await companyApi.fetchDriveApplications({
+        company: company.id,
+      });
+      setFinalCandidates(
+        applications.filter(
+          (application) =>
+            application.ready_for_decision === true ||
+            application.readyForDecision === true
+        )
+      );
+    } catch (error) {
+      console.error("Failed to load final-round candidates:", error);
+      setFinalCandidatesError("Could not load final-round candidates.");
+      setFinalCandidates([]);
+    } finally {
+      setFinalCandidatesLoading(false);
+    }
+
     setAdditionalFiles([]);
 
     setViewMode(true);
 
     setShowModal(true);
+  };
+
+  const handleFinalDecision = async (applicationId, outcome) => {
+    try {
+      const updated = await companyApi.setDriveDecision(
+        applicationId,
+        outcome
+      );
+      setFinalCandidates((previous) =>
+        previous.map((application) =>
+          application.id === applicationId ? updated : application
+        )
+      );
+    } catch (error) {
+      setFinalCandidatesError(
+        error?.response?.data?.detail ||
+          "Could not save the offer decision."
+      );
+    }
   };
 
   /* ============================================================
@@ -1186,6 +1206,37 @@ function handleInputChange(event) {
       );
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleFinish = async (company) => {
+    if (!company || company.driveCompleted === "Yes") return;
+
+    const confirmed = window.confirm(
+      `Finish the drive for ${company.companyName || "this company"}?`
+    );
+    if (!confirmed) return;
+
+    setFinishingId(company.id);
+    setSaveError("");
+
+    try {
+      const response = await finishCompany(company.id);
+      const finishedCompany = companyFromApi(response);
+      setCompanies((previous) =>
+        previous.map((item) =>
+          item.id === company.id ? finishedCompany : item
+        )
+      );
+    } catch (error) {
+      console.error("Finish drive failed:", error);
+      setSaveError(
+        error?.response?.data?.detail ||
+          error?.message ||
+          "Failed to finish the company drive."
+      );
+    } finally {
+      setFinishingId(null);
     }
   };
 
@@ -1303,112 +1354,6 @@ function handleInputChange(event) {
             </p>
           </div>
         )}
-
-        {/* ======================================================
-            STAT CARDS
-            ====================================================== */}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-
-          {[
-            {
-              icon: Building2,
-              label: "Total Companies",
-              value: stats.total,
-              subtitle:
-                "recruitment drives",
-              bgColor:
-                themeStyles.statCard1Gradient,
-              iconBg:
-                themeStyles.statIcon1Bg,
-              iconColor:
-                themeStyles.statIcon1Text,
-            },
-            {
-              icon: Calendar,
-              label:
-                "Open Registrations",
-              value:
-                stats.openDrives,
-              subtitle:
-                "currently active",
-              bgColor:
-                themeStyles.statCard2Gradient,
-              iconBg:
-                themeStyles.statIcon2Bg,
-              iconColor:
-                themeStyles.statIcon2Text,
-            },
-            {
-              icon: Briefcase,
-              label:
-                "Completed Drives",
-              value:
-                stats.completed,
-              subtitle: "finished",
-              bgColor:
-                themeStyles.statCard3Gradient,
-              iconBg:
-                themeStyles.statIcon3Bg,
-              iconColor:
-                themeStyles.statIcon3Text,
-            },
-            {
-              icon: TrendingUp,
-              label:
-                "Total Placements",
-              value:
-                stats.totalPlacements,
-              subtitle:
-                "students placed",
-              bgColor:
-                themeStyles.statCard4Gradient,
-              iconBg:
-                themeStyles.statIcon4Bg,
-              iconColor:
-                themeStyles.statIcon4Text,
-            },
-          ].map((stat, index) => {
-            const Icon = stat.icon;
-
-            return (
-              <div
-                key={index}
-                className={`rounded-2xl border ${themeStyles.cardBorder} p-6 shadow-lg hover:shadow-xl transition-all duration-300 bg-gradient-to-br ${stat.bgColor}`}
-              >
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p
-                      className={`text-sm font-medium ${themeStyles.textSecondary}`}
-                    >
-                      {stat.label}
-                    </p>
-
-                    <h3
-                      className={`text-3xl font-bold ${themeStyles.textPrimary} mt-2`}
-                    >
-                      {stat.value}
-                    </h3>
-
-                    <p
-                      className={`text-sm ${themeStyles.textTertiary} mt-1`}
-                    >
-                      {stat.subtitle}
-                    </p>
-                  </div>
-
-                  <div
-                    className={`h-12 w-12 ${stat.iconBg} rounded-full flex items-center justify-center`}
-                  >
-                    <Icon
-                      className={`h-6 w-6 ${stat.iconColor}`}
-                    />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
 
         {/* ======================================================
             RECENT DRIVES
@@ -1619,17 +1564,24 @@ function handleInputChange(event) {
                       </button>
 
                       <button
-                        onClick={() =>
-                          handleStatsClick(
-                            company
-                          )
+                        onClick={() => handleFinish(company)}
+                        disabled={
+                          company.driveCompleted === "Yes" ||
+                          finishingId === company.id
                         }
-                        className="flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-blue-600 text-white hover:bg-blue-700 transition-all"
+                        className={`flex items-center justify-center gap-2 px-3 py-2 rounded-lg transition-all ${
+                          company.driveCompleted === "Yes"
+                            ? "bg-emerald-100 text-emerald-700 cursor-not-allowed"
+                            : "bg-emerald-600 text-white hover:bg-emerald-700"
+                        }`}
                       >
-                        <BarChart3 className="h-4 w-4" />
-
+                        <CheckCircle2 className="h-4 w-4" />
                         <span className="text-sm font-medium">
-                          Statistics
+                          {finishingId === company.id
+                            ? "Finishing..."
+                            : company.driveCompleted === "Yes"
+                              ? "Finished"
+                              : "Finish"}
                         </span>
                       </button>
 
@@ -2117,7 +2069,7 @@ function handleInputChange(event) {
                   }
                 >
 
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
 
                     <InputField
                       label="Date"
@@ -2207,7 +2159,7 @@ function handleInputChange(event) {
                       Eligible Batch Years
                     </label>
                     <p className={`mb-2 text-sm ${themeStyles.textSecondary}`}>
-                      Defaults span {currentYear - 2} through {currentYear + 2}.
+                      Select the graduating batch year.
                     </p>
 
                     <div className="grid grid-cols-3 sm:grid-cols-5 gap-3">
@@ -2519,31 +2471,35 @@ function handleInputChange(event) {
                       {...fieldProps}
                     />
 
-                    <SelectField
-                      label="Registration Status"
-                      name="registrationStatus"
-                      options={
-                        REGISTRATION_STATUS
-                      }
+                    <InputField
+                      label="Number of Rounds"
+                      name="roundCount"
+                      type="number"
+                      min="1"
+                      max="20"
+                      required
                       {...fieldProps}
                     />
 
-                    <SelectField
-                      label="Drive Completed"
-                      name="driveCompleted"
-                      options={[
-                        {
-                          value: "Yes",
-                          label: "Yes",
-                        },
-                        {
-                          value: "No",
-                          label: "No",
-                        },
-                      ]}
-                      {...fieldProps}
-                    />
+                  </div>
 
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+                    {formData.roundNames?.map((roundName, index) => (
+                      <InputField
+                        key={`round-name-${index}`}
+                        label={`Round ${index + 1} Name`}
+                        name={`roundName-${index}`}
+                        formData={formData}
+                        handleInputChange={handleInputChange}
+                        viewMode={viewMode}
+                        value={roundName}
+                        onChange={handleInputChange}
+                        disabled={viewMode}
+                        required
+                        placeholder={`e.g. ${index === 0 ? "Aptitude" : "Technical"}`}
+                        themeStyles={themeStyles}
+                      />
+                    ))}
                   </div>
 
                 </FormSection>
@@ -2632,6 +2588,61 @@ function handleInputChange(event) {
                         successfully saved.
                       </p>
 
+                    </div>
+                  </FormSection>
+                )}
+
+                {viewMode && (
+                  <FormSection
+                    title="Final Round Offer Decisions"
+                    themeStyles={themeStyles}
+                  >
+                    {finalCandidatesLoading && (
+                      <div className={`text-sm ${themeStyles.textSecondary}`}>
+                        Loading students who passed all rounds...
+                      </div>
+                    )}
+                    {finalCandidatesError && (
+                      <div className={`text-sm ${themeStyles.errorText}`}>
+                        {finalCandidatesError}
+                      </div>
+                    )}
+                    {!finalCandidatesLoading && !finalCandidatesError &&
+                      finalCandidates.length === 0 && (
+                        <div className={`text-sm ${themeStyles.textSecondary}`}>
+                          No student has passed every configured round yet.
+                        </div>
+                      )}
+                    <div className="space-y-3">
+                      {finalCandidates.map((application) => (
+                        <div
+                          key={application.id}
+                          className={`flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-lg border ${themeStyles.cardBorder}`}
+                        >
+                          <div>
+                            <p className={`font-medium ${themeStyles.textPrimary}`}>
+                              {application.student_name || "Student"}
+                            </p>
+                            <p className={`text-sm ${themeStyles.textSecondary}`}>
+                              {application.prn_number}
+                            </p>
+                          </div>
+                          <select
+                            value={application.outcome || "pending"}
+                            onChange={(event) =>
+                              handleFinalDecision(
+                                application.id,
+                                event.target.value
+                              )
+                            }
+                            className={`px-3 py-2 rounded-lg border ${themeStyles.inputBorder} ${themeStyles.inputBg} ${themeStyles.inputText}`}
+                          >
+                            <option value="pending">Select decision</option>
+                            <option value="placement">Offer</option>
+                            <option value="not_selected">No Offer</option>
+                          </select>
+                        </div>
+                      ))}
                     </div>
                   </FormSection>
                 )}

@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from api.models import College, Company, OfferLetter, Staff, Student
-from api.permissions import IsAdmin
+from api.permissions import IsAdminOrStaff
 from api.serializers.overview_serializers import AdminOverviewStatsSerializer
 
 
@@ -19,7 +19,7 @@ class AdminOverviewStatsView(APIView):
     to the requesting admin's colleges unless they are a superuser.
     """
 
-    permission_classes = [IsAuthenticated, IsAdmin]
+    permission_classes = [IsAuthenticated, IsAdminOrStaff]
 
     def get(self, request):
         user = request.user
@@ -31,7 +31,21 @@ class AdminOverviewStatsView(APIView):
         staff = Staff.objects.filter(status="active")
         offer_letters = OfferLetter.objects.all()
 
-        if not is_super:
+        if user.role == "college_coordinator":
+            staff_profile = Staff.objects.filter(user=user, status="active").select_related("college").first()
+            if staff_profile:
+                colleges = colleges.filter(pk=staff_profile.college_id)
+                students = students.filter(college_id=staff_profile.college_id)
+                staff = staff.filter(college_id=staff_profile.college_id)
+                offer_letters = offer_letters.filter(student__college_id=staff_profile.college_id)
+        elif user.role == "department_coordinator":
+            staff_profile = Staff.objects.filter(user=user, status="active").first()
+            if staff_profile:
+                colleges = colleges.filter(pk=staff_profile.college_id)
+                students = students.filter(department_id=staff_profile.department_id)
+                staff = staff.filter(department_id=staff_profile.department_id)
+                offer_letters = offer_letters.filter(student__department_id=staff_profile.department_id)
+        elif not is_super:
             colleges = colleges.filter(university_admin=user)
             students = students.filter(college__university_admin=user)
             staff = staff.filter(college__university_admin=user)
@@ -40,7 +54,27 @@ class AdminOverviewStatsView(APIView):
             )
 
         # ── company / drive aggregates (global, mirrors CompanyViewSet) ──
-        company_stats = Company.objects.aggregate(
+        companies = Company.objects.all()
+        if user.role in {"college_coordinator", "department_coordinator"}:
+            staff_profile = Staff.objects.filter(user=user, status="active").select_related("college").first()
+            if staff_profile:
+                values = [str(staff_profile.college_id), staff_profile.college.name, staff_profile.college.code]
+                college_match = Q(applications__student__college_id=staff_profile.college_id)
+                for value in values:
+                    college_match |= Q(eligible_colleges__contains=[value])
+                if user.role == "department_coordinator" and staff_profile.department_id:
+                    department = staff_profile.department
+                    department_values = [str(staff_profile.department_id), department.name, department.code]
+                    branch_match = Q(applications__student__department_id=staff_profile.department_id)
+                    for value in department_values:
+                        branch_match |= Q(eligible_branches__contains=[value])
+                    eligible_drive_match = Q(applications__student__department_id=staff_profile.department_id)
+                    for college_value in values:
+                        eligible_drive_match |= Q(eligible_colleges__contains=[college_value]) & branch_match
+                    companies = companies.filter(eligible_drive_match).distinct()
+                else:
+                    companies = companies.filter(college_match).distinct()
+        company_stats = companies.aggregate(
             total_companies=Count("id"),
             open_drives=Count("id", filter=Q(registration_status="open")),
             completed_drives=Count("id", filter=Q(drive_completed=True)),

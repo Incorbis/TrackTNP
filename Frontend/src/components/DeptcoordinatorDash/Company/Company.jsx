@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
     Building2,
     Users,
@@ -15,6 +15,7 @@ import {
     Sun,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { departmentCoordinatorApi } from "../../../Utils/api/departmentCoordinatorAPI";
 
 const Badge = ({ children, variant = "default", className = "", ...props }) => {
     const baseStyles =
@@ -114,7 +115,7 @@ const CoordinatorCompanyDrives = () => {
 
     const themeStyles = theme === "dark" ? getDarkTheme() : getLightTheme();
 
-    const [companyDrives] = useState([
+    const [companyDrives, setCompanyDrives] = useState([
         {
             id: 1,
             companyName: "Google",
@@ -228,6 +229,34 @@ const CoordinatorCompanyDrives = () => {
             selected: 82,
         },
     ]);
+
+    useEffect(() => {
+        let mounted = true;
+        setCompanyDrives([]);
+        departmentCoordinatorApi.fetchCompanies().then((companies) => {
+            if (!mounted) return;
+            const today = new Date();
+            setCompanyDrives(companies.map((company) => {
+                const driveDate = company.date || company.created_at;
+                const date = driveDate ? new Date(driveDate) : today;
+                return {
+                    id: company.id,
+                    companyName: company.company_name || "Unnamed company",
+                    package: company.salary_offered || company.internship_stipend || "-",
+                    role: company.job_profile || "-",
+                    driveDate: company.date || "",
+                    deadline: company.reg_end_date || "",
+                    status: company.drive_completed ? "completed" : date > today ? "upcoming" : "ongoing",
+                    location: company.venue || "-",
+                    totalApplicants: Number(company.total_registered || 0),
+                    eligible: Number(company.total_registered || 0),
+                    shortlisted: Number(company.candidates_present || 0),
+                    selected: Number(company.total_selected || 0),
+                };
+            }));
+        }).catch(() => mounted && setCompanyDrives([]));
+        return () => { mounted = false; };
+    }, []);
 
     const stats = useMemo(() => {
         const totalDrives = companyDrives.length;

@@ -145,6 +145,12 @@ const normalizeResumeRequired = (value) => {
 // ============================================================
 
 export const companyToApi = (form = {}) => {
+  // Edit records contain both the API's snake_case keys and the form's
+  // camelCase keys. The form value must win because it contains the user's
+  // latest change; the API value is only a compatibility fallback.
+  const value = (camelCase, snakeCase, fallback = undefined) =>
+    form[camelCase] ?? form[snakeCase] ?? fallback;
+
   const payload = {
 
     // --------------------------------------------------------
@@ -166,14 +172,10 @@ export const companyToApi = (form = {}) => {
       ),
 
     company_name:
-      form.company_name ??
-      form.companyName ??
-      "",
+      value("companyName", "company_name", ""),
 
     company_related_info:
-      form.company_related_info ??
-      form.companyRelatedInfo ??
-      "",
+      value("companyRelatedInfo", "company_related_info", ""),
 
 
     // --------------------------------------------------------
@@ -181,14 +183,10 @@ export const companyToApi = (form = {}) => {
     // --------------------------------------------------------
 
     reg_end_date:
-      form.reg_end_date ??
-      form.regEndDate ??
-      "",
+      value("regEndDate", "reg_end_date", ""),
 
     registration_time:
-      form.registration_time ??
-      form.registrationTime ??
-      "",
+      value("registrationTime", "registration_time", ""),
 
 
     // --------------------------------------------------------
@@ -197,29 +195,20 @@ export const companyToApi = (form = {}) => {
 
     recruitment_method:
       normalizeRecruitmentMethod(
-        form.recruitment_method ??
-        form.recruitmentMethod
+        value("recruitmentMethod", "recruitment_method")
       ),
 
     placed_below:
-      form.placed_below ??
-      form.placedBelow ??
-      "",
+      value("placedBelow", "placed_below", ""),
 
     eligible_batch_years:
-      form.eligible_batch_years ??
-      form.eligibleBatchYears ??
-      [],
+      value("eligibleBatchYears", "eligible_batch_years", []),
 
     eligible_branches:
-      form.eligible_branches ??
-      form.eligibleBranches ??
-      [],
+      value("eligibleBranches", "eligible_branches", []),
 
     eligible_colleges:
-      form.eligible_colleges ??
-      form.eligibleColleges ??
-      [],
+      value("eligibleColleges", "eligible_colleges", []),
 
 
     // --------------------------------------------------------
@@ -228,26 +217,21 @@ export const companyToApi = (form = {}) => {
 
     job_openings:
       toNumber(
-        form.job_openings ??
-        form.jobOpenings
+        value("jobOpenings", "job_openings")
       ),
 
     company_type:
       normalizeCompanyType(
-        form.company_type ??
-        form.companyType
+        value("companyType", "company_type")
       ),
 
     drive_type:
       normalizeDriveType(
-        form.drive_type ??
-        form.driveType
+        value("driveType", "drive_type")
       ),
 
     job_profile:
-      form.job_profile ??
-      form.jobProfile ??
-      "",
+      value("jobProfile", "job_profile", ""),
 
 
     // --------------------------------------------------------
@@ -256,26 +240,21 @@ export const companyToApi = (form = {}) => {
 
     ssc_criteria:
       toNumber(
-        form.ssc_criteria ??
-        form.sscCriteria
+        value("sscCriteria", "ssc_criteria")
       ),
 
     hsc_criteria:
       toNumber(
-        form.hsc_criteria ??
-        form.hscCriteria
+        value("hscCriteria", "hsc_criteria")
       ),
 
     cgpa_criteria:
       toNumber(
-        form.cgpa_criteria ??
-        form.cgpaCriteria
+        value("cgpaCriteria", "cgpa_criteria")
       ),
 
     backlog_criteria:
-      form.backlog_criteria ??
-      form.backlogCriteria ??
-      "",
+      value("backlogCriteria", "backlog_criteria", ""),
 
 
     // --------------------------------------------------------
@@ -283,23 +262,16 @@ export const companyToApi = (form = {}) => {
     // --------------------------------------------------------
 
     salary_offered:
-      form.salary_offered ??
-      form.salaryOffered ??
-      "",
+      value("salaryOffered", "salary_offered", ""),
 
     internship_stipend:
-      form.internship_stipend ??
-      form.internshipStipend ??
-      "",
+      value("internshipStipend", "internship_stipend", ""),
 
     company_bond:
-      form.company_bond ??
-      form.companyBond ??
-      "",
+      value("companyBond", "company_bond", ""),
 
     venue:
-      form.venue ??
-      "",
+      value("venue", "venue_name", ""),
 
 
     // --------------------------------------------------------
@@ -308,19 +280,12 @@ export const companyToApi = (form = {}) => {
 
     resume_required:
       normalizeResumeRequired(
-        form.resume_required ??
-        form.resumeRequired
+        value("resumeRequired", "resume_required")
       ),
 
-    registration_status:
-      form.registration_status ??
-      form.registrationStatus ??
-      "open",
+    round_count: toNumber(value("roundCount", "round_count", 1)),
 
-    drive_completed:
-      form.drive_completed === true ||
-      form.driveCompleted === true ||
-      form.driveCompleted === "Yes",
+    round_names: value("roundNames", "round_names", ["Round 1"]),
 
 
     // --------------------------------------------------------
@@ -329,38 +294,32 @@ export const companyToApi = (form = {}) => {
 
     total_registered:
       toNumberOrZero(
-        form.total_registered ??
-        form.totalRegistered
+        value("totalRegistered", "total_registered")
       ),
 
     candidates_present:
       toNumberOrZero(
-        form.candidates_present ??
-        form.candidatesPresent
+        value("candidatesPresent", "candidates_present")
       ),
 
     pccoe_present:
       toNumberOrZero(
-        form.pccoe_present ??
-        form.pccoePresent
+        value("pccoePresent", "pccoe_present")
       ),
 
     pccoer_present:
       toNumberOrZero(
-        form.pccoer_present ??
-        form.pccoerPresent
+        value("pccoerPresent", "pccoer_present")
       ),
 
     nmiet_present:
       toNumberOrZero(
-        form.nmiet_present ??
-        form.nmietPresent
+        value("nmietPresent", "nmiet_present")
       ),
 
     ncer_present:
       toNumberOrZero(
-        form.ncer_present ??
-        form.ncerPresent
+        value("ncerPresent", "ncer_present")
       ),
 
 
@@ -370,32 +329,27 @@ export const companyToApi = (form = {}) => {
 
     total_selected:
       toNumberOrZero(
-        form.total_selected ??
-        form.totalSelected
+        value("totalSelected", "total_selected")
       ),
 
     total_selected_pccoe:
       toNumberOrZero(
-        form.total_selected_pccoe ??
-        form.totalSelectedPCCOE
+        value("totalSelectedPCCOE", "total_selected_pccoe")
       ),
 
     total_selected_pccoer:
       toNumberOrZero(
-        form.total_selected_pccoer ??
-        form.totalSelectedPCCOER
+        value("totalSelectedPCCOER", "total_selected_pccoer")
       ),
 
     total_selected_nmiet:
       toNumberOrZero(
-        form.total_selected_nmiet ??
-        form.totalSelectedNMIET
+        value("totalSelectedNMIET", "total_selected_nmiet")
       ),
 
     total_selected_ncer:
       toNumberOrZero(
-        form.total_selected_ncer ??
-        form.totalSelectedNCER
+        value("totalSelectedNCER", "total_selected_ncer")
       ),
 
 
@@ -405,32 +359,27 @@ export const companyToApi = (form = {}) => {
 
     total_internship_selected:
       toNumberOrZero(
-        form.total_internship_selected ??
-        form.totalInternshipSelected
+        value("totalInternshipSelected", "total_internship_selected")
       ),
 
     total_internship_selected_pccoe:
       toNumberOrZero(
-        form.total_internship_selected_pccoe ??
-        form.totalInternshipSelectedPCCOE
+        value("totalInternshipSelectedPCCOE", "total_internship_selected_pccoe")
       ),
 
     total_internship_selected_pccoer:
       toNumberOrZero(
-        form.total_internship_selected_pccoer ??
-        form.totalInternshipSelectedPCCOER
+        value("totalInternshipSelectedPCCOER", "total_internship_selected_pccoer")
       ),
 
     total_internship_selected_nmiet:
       toNumberOrZero(
-        form.total_internship_selected_nmiet ??
-        form.totalInternshipSelectedNMIET
+        value("totalInternshipSelectedNMIET", "total_internship_selected_nmiet")
       ),
 
     total_internship_selected_ncer:
       toNumberOrZero(
-        form.total_internship_selected_ncer ??
-        form.totalInternshipSelectedNCER
+        value("totalInternshipSelectedNCER", "total_internship_selected_ncer")
       ),
 
 
@@ -439,26 +388,58 @@ export const companyToApi = (form = {}) => {
     // --------------------------------------------------------
 
     placed_student_prn:
-      form.placed_student_prn ??
-      form.placedStudentPRN ??
-      "",
+      value("placedStudentPRN", "placed_student_prn", ""),
 
     internship_selected_prn:
-      form.internship_selected_prn ??
-      form.internshipSelectedPRN ??
-      "",
+      value("internshipSelectedPRN", "internship_selected_prn", ""),
 
     approved_expenditure:
       toNumber(
-        form.approved_expenditure ??
-        form.approvedExpenditure
+        value("approvedExpenditure", "approved_expenditure")
       ),
 
     actual_expenditure:
       toNumber(
-        form.actual_expenditure ??
-        form.actualExpenditure
+        value("actualExpenditure", "actual_expenditure")
       ),
+
+    // Branch-wise selection fields are editable in AddCompany.jsx and must
+    // also be sent back on PATCH.  These were previously omitted, so edits
+    // appeared to save in the form but never reached the database.
+    ...Object.fromEntries(
+      [
+        "pccoer_computer_selected",
+        "pccoer_mechanical_selected",
+        "pccoer_it_selected",
+        "pccoer_entc_selected",
+        "pccoer_civil_selected",
+        "pccoe_computer_selected",
+        "pccoe_aiml_selected",
+        "pccoe_computer_regional_selected",
+        "pccoe_it_selected",
+        "pccoe_entc_selected",
+        "pccoe_mechanical_selected",
+        "pccoe_civil_selected",
+        "nmiet_computer_selected",
+        "nmiet_it_selected",
+        "nmiet_entc_selected",
+        "nmiet_mechanical_selected",
+        "ncer_computer_selected",
+        "ncer_aiml_selected",
+        "ncer_entc_selected",
+        "ncer_mechanical_selected",
+        "ncer_automobile_selected",
+      ].map((field) => {
+        const camel = field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+        const aliases = {
+          pccoer_entc_selected: "pccoerEnTCSelected",
+          pccoe_entc_selected: "pccoeEnTCSelected",
+          nmiet_entc_selected: "nmietEnTCSelected",
+          ncer_entc_selected: "ncerEnTCSelected",
+        };
+        return [field, toNumberOrZero(form[camel] ?? form[aliases[field]] ?? form[field])];
+      })
+    ),
   };
 
   return payload;
@@ -616,6 +597,14 @@ export const companyFromApi = (company) => {
     resumeRequired:
       company.resume_required || "required",
 
+    roundCount: String(
+      company.configured_rounds?.length || company.round_count || 1
+    ),
+
+    roundNames: (company.configured_rounds || [])
+      .sort((a, b) => a.sequence - b.sequence)
+      .map((round) => round.name),
+
     registrationStatus:
       company.registration_status || "open",
 
@@ -740,6 +729,37 @@ export const companyFromApi = (company) => {
             company.actual_expenditure
           )
         : "",
+
+    // Keep the form's camelCase field names in sync with the full API
+    // response so branch-wise values can be edited and round-tripped.
+    ...Object.fromEntries(
+      [
+        "pccoer_computer_selected",
+        "pccoer_mechanical_selected",
+        "pccoer_it_selected",
+        "pccoer_entc_selected",
+        "pccoer_civil_selected",
+        "pccoe_computer_selected",
+        "pccoe_aiml_selected",
+        "pccoe_computer_regional_selected",
+        "pccoe_it_selected",
+        "pccoe_entc_selected",
+        "pccoe_mechanical_selected",
+        "pccoe_civil_selected",
+        "nmiet_computer_selected",
+        "nmiet_it_selected",
+        "nmiet_entc_selected",
+        "nmiet_mechanical_selected",
+        "ncer_computer_selected",
+        "ncer_aiml_selected",
+        "ncer_entc_selected",
+        "ncer_mechanical_selected",
+        "ncer_automobile_selected",
+      ].map((field) => [
+        field.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()),
+        String(company[field] ?? 0),
+      ])
+    ),
 
 
     // --------------------------------------------------------
@@ -901,6 +921,31 @@ export const deleteCompany =
     return true;
   };
 
+export const finishCompany = async (companyId) => {
+  const { data } = await client.post(`/companies/${companyId}/finish/`);
+  return data;
+};
+
+export const markVolunteerAttendance = async (applicationId, attendanceStatus) => {
+  const { data } = await client.patch(
+    `/volunteer/applications/${applicationId}/attendance/`,
+    { attendance_status: attendanceStatus }
+  );
+  return data;
+};
+
+export const recordVolunteerRoundResult = async (
+  applicationId,
+  roundId,
+  result
+) => {
+  const { data } = await client.patch(
+    `/volunteer/applications/${applicationId}/round-result/`,
+    { round_id: roundId, result }
+  );
+  return data;
+};
+
 
 // ============================================================
 // UPLOAD COMPANY FILE
@@ -976,6 +1021,19 @@ export const getStudentDrives = async () => {
   return data.results ?? data;
 };
 
+export const getStudentFeedbackDrives = async () => {
+  const { data } = await client.get("/student/company-drives/feedback/");
+  return data.results ?? data;
+};
+
+export const submitStudentDriveFeedback = async (feedback) => {
+  const { data } = await client.post(
+    "/student/company-drives/feedback/",
+    feedback
+  );
+  return data;
+};
+
 // ============================================================
 // STUDENT ELIGIBILITY
 // ============================================================
@@ -997,11 +1055,19 @@ export const checkEligibility =
 // ============================================================
 
 export const applyForDrive =
-  async (companyId) => {
+  async (companyId, resumeFile = null) => {
+    const payload = new FormData();
+    if (resumeFile) {
+      payload.append("resume", resumeFile);
+    }
 
     const { data } =
       await client.post(
-        `/student/company-drives/${companyId}/apply/`
+        `/student/company-drives/${companyId}/apply/`,
+        payload,
+        {
+          headers: { "Content-Type": "multipart/form-data" },
+        }
       );
 
     return data;
@@ -1038,11 +1104,18 @@ export const companyApi = {
 
   deleteCompany,
 
+  finishCompany,
+
+  markVolunteerAttendance,
+  recordVolunteerRoundResult,
+
   uploadCompanyFile,
 
   deleteFile,
 
   getStudentDrives,
+  getStudentFeedbackDrives,
+  submitStudentDriveFeedback,
 
   checkEligibility,
 

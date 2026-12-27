@@ -33,10 +33,15 @@ const EMPTY_FORM = {
   student_mobile: "",
   college: "",
   department: "",
-  year: "3",
+  year: String(new Date().getFullYear() + 1),
   gender: "other",
   status: "active",
 };
+
+const BATCH_YEARS = Array.from(
+  { length: 7 },
+  (_, index) => String(new Date().getFullYear() - 2 + index)
+);
 
 const normalizeImportRow = (row) => {
   const aliases = {
@@ -304,8 +309,8 @@ const StudentDetailsManager = () => {
 
   const downloadTemplate = () => {
     const rows = [
-      ["PRN Number", "Name", "Email", "Phone", "College Code", "Department Code", "Year", "Status"],
-      ["PRN2026001", "Alex Student", "alex@example.edu", "9876543210", "COL1", "CS", "3", "active"],
+      ["PRN Number", "Name", "Email", "Phone", "College Code", "Department Code", "Batch Year", "Status"],
+      ["PRN2026001", "Alex Student", "alex@example.edu", "9876543210", "COL1", "CS", String(new Date().getFullYear() + 1), "active"],
     ];
     const content = rows.map((row) =>
       row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(",")
@@ -509,7 +514,7 @@ const StudentDetailsManager = () => {
                 className={`rounded-lg border px-3 py-2 ${input}`}
               >
                 <option value="">All years</option>
-                {["1", "2", "3", "4"].map((year) => <option key={year} value={year}>Year {year}</option>)}
+                {BATCH_YEARS.map((year) => <option key={year} value={year}>Batch {year}</option>)}
               </select>
             </div>
             <div className="overflow-x-auto">
@@ -603,7 +608,7 @@ const StudentDetailsManager = () => {
               <label className="space-y-1 text-sm">
                 <span>Year *</span>
                 <select required value={form.year} onChange={(event) => setForm({ ...form, year: event.target.value })} className={`w-full rounded-lg border px-3 py-2 ${input}`}>
-                  {["1", "2", "3", "4"].map((year) => <option key={year} value={year}>Year {year}</option>)}
+                  {BATCH_YEARS.map((year) => <option key={year} value={year}>Batch {year}</option>)}
                 </select>
               </label>
               <label className="space-y-1 text-sm">

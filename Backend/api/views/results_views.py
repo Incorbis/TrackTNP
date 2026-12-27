@@ -73,6 +73,11 @@ class DriveApplicationViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["patch"], permission_classes=[IsAdmin], url_path="round-result")
     def record_round_result(self, request, pk=None):
         application = self.get_object()
+        if application.attendance_status != "present":
+            return Response(
+                {"detail": "Only present students can progress through rounds."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         round_id = request.data.get("round_id")
         result = request.data.get("result")
         if result not in {choice[0] for choice in ApplicationRoundResult.RESULT_CHOICES}:
@@ -81,6 +86,18 @@ class DriveApplicationViewSet(viewsets.ReadOnlyModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         round_item = get_object_or_404(DriveRound, pk=round_id, company_id=application.company_id)
+        previous_rounds = application.company.rounds.filter(
+            sequence__lt=round_item.sequence
+        )
+        recorded = {
+            result.round_id: result.result
+            for result in application.round_results.all()
+        }
+        if any(recorded.get(item.id) != "passed" for item in previous_rounds):
+            return Response(
+                {"detail": "The student must pass every previous round first."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         with transaction.atomic():
             round_result, _ = ApplicationRoundResult.objects.get_or_create(
@@ -92,6 +109,10 @@ class DriveApplicationViewSet(viewsets.ReadOnlyModelViewSet):
             round_result.save(update_fields=["result", "reviewed_by", "updated_at"])
 
             if result != "passed":
+                ApplicationRoundResult.objects.filter(
+                    application=application,
+                    round__sequence__gt=round_item.sequence,
+                ).delete()
                 application.outcome = "pending"
                 application.finalized_by = None
                 application.finalized_at = None
@@ -103,6 +124,11 @@ class DriveApplicationViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["patch"], permission_classes=[IsAdmin], url_path="decision")
     def set_decision(self, request, pk=None):
         application = self.get_object()
+        if application.attendance_status != "present":
+            return Response(
+                {"detail": "Only present students can receive a final decision."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         outcome = request.data.get("outcome")
         valid_outcomes = {choice[0] for choice in DriveApplication.OUTCOME_CHOICES}
         if outcome not in valid_outcomes:

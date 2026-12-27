@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
     Building2,
     Users,
@@ -22,6 +22,7 @@ import {
     Globe,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { collegeCoordinatorApi } from "../../../Utils/api/collegeCoordinatorAPI";
 
 // Add Urbanist font
 const style = document.createElement("style");
@@ -95,8 +96,22 @@ const CoordinatorOverview = () => {
 
     const themeStyles = isDarkTheme ? getDarkTheme() : getLightTheme();
 
+    const [liveData, setLiveData] = useState({
+        stats: { total_companies: 0, open_drives: 0, total_students: 0, active_students: 0, total_placements: 0 },
+        companies: [],
+        applications: [],
+    });
+    useEffect(() => {
+        Promise.all([
+            collegeCoordinatorApi.fetchOverview(),
+            collegeCoordinatorApi.fetchCompanies(),
+            collegeCoordinatorApi.fetchApplications(),
+        ]).then(([stats, companies, applications]) => setLiveData({ stats, companies, applications }))
+          .catch(() => {});
+    }, []);
+
     // Sample data
-    const overviewStats = {
+    const fallbackOverviewStats = {
         totalDrives: 12,
         upcomingDrives: 5,
         ongoingDrives: 2,
@@ -105,7 +120,7 @@ const CoordinatorOverview = () => {
         totalPlacements: 156,
     };
 
-    const recentDrives = [
+    const fallbackRecentDrives = [
         {
             id: 1,
             company: "Tech Corp Solutions",
@@ -135,7 +150,7 @@ const CoordinatorOverview = () => {
         },
     ];
 
-    const recentResults = [
+    const fallbackRecentResults = [
         {
             id: 1,
             student: "Rahul Sharma",
@@ -166,7 +181,7 @@ const CoordinatorOverview = () => {
         },
     ];
 
-    const pendingTasks = [
+    const fallbackPendingTasks = [
         {
             id: 1,
             task: "Review student eligibility for Tech Corp drive",
@@ -187,7 +202,7 @@ const CoordinatorOverview = () => {
         },
     ];
 
-    const placementStats = {
+    const fallbackPlacementStats = {
         byDepartment: [
             { dept: "Computer Science", count: 67, percentage: 43 },
             { dept: "Information Technology", count: 45, percentage: 29 },
@@ -200,6 +215,36 @@ const CoordinatorOverview = () => {
             { company: "Wipro", placements: 22 },
             { company: "Cognizant", placements: 18 },
         ],
+    };
+
+    const overviewStats = {
+        totalDrives: liveData.stats.total_companies || 0,
+        upcomingDrives: liveData.stats.open_drives || 0,
+        ongoingDrives: Math.max((liveData.stats.open_drives || 0) - 0, 0),
+        totalStudents: liveData.stats.total_students || 0,
+        eligibleStudents: liveData.stats.active_students || 0,
+        totalPlacements: liveData.stats.total_placements || 0,
+    };
+    const recentDrives = liveData.companies.slice(0, 5).map((company) => ({
+        id: company.id,
+        company: company.company_name,
+        role: company.job_profile || "-",
+        date: company.date,
+        status: company.drive_completed ? "completed" : (new Date(company.date) > new Date() ? "upcoming" : "ongoing"),
+        registered: company.total_registered || 0,
+        package: company.salary_offered || company.internship_stipend || "-",
+    }));
+    const recentResults = liveData.applications.slice(0, 5).map((item) => ({
+        id: item.id,
+        student: item.student_name || item.student_email || "Student",
+        company: item.company_name || "Company",
+        result: item.outcome === "selected" ? "Selected" : item.outcome === "rejected" ? "Rejected" : "Waiting",
+        package: item.package_value || "-",
+    }));
+    const pendingTasks = [];
+    const placementStats = {
+        byDepartment: [],
+        topRecruiters: [],
     };
 
     const getStatusBadge = (status) => {

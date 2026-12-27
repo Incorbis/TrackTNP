@@ -1,5 +1,14 @@
+from django.utils import timezone
+from django.db import transaction
 from rest_framework import serializers
-from api.models import Company, CompanyFile, DriveRound, DriveApplication, ApplicationRoundResult
+from api.models import (
+    Company,
+    CompanyFile,
+    DriveRound,
+    DriveApplication,
+    ApplicationRoundResult,
+    StudentDriveFeedback,
+)
 
 
 class CompanyFileSerializer(serializers.ModelSerializer):
@@ -27,6 +36,18 @@ class CompanySerializer(serializers.ModelSerializer):
     files = CompanyFileSerializer(
         many=True,
         read_only=True
+    )
+    configured_rounds = serializers.SerializerMethodField(read_only=True)
+    round_count = serializers.IntegerField(
+        write_only=True,
+        required=False,
+        min_value=1,
+        max_value=20,
+    )
+    round_names = serializers.ListField(
+        child=serializers.CharField(max_length=100),
+        write_only=True,
+        required=False,
     )
 
     class Meta:
@@ -62,6 +83,32 @@ class CompanySerializer(serializers.ModelSerializer):
                         "reg_end_date":
                         "Registration end date cannot be before the drive date."
                     }
+                )
+
+        if reg_end_date:
+            if reg_end_date < timezone.localdate():
+                attrs["registration_status"] = "closed"
+            elif not attrs.get(
+                "drive_completed",
+                getattr(self.instance, "drive_completed", False),
+            ):
+                attrs["registration_status"] = "open"
+
+        round_count = attrs.get("round_count")
+        round_names = attrs.get("round_names")
+        if round_count is not None and round_names is not None:
+            if len(round_names) != round_count:
+                raise serializers.ValidationError(
+                    {"round_names": "Provide exactly one name for each round."}
+                )
+            if any(not name.strip() for name in round_names):
+                raise serializers.ValidationError(
+                    {"round_names": "Round names cannot be blank."}
+                )
+            normalized_names = [name.strip().casefold() for name in round_names]
+            if len(set(normalized_names)) != len(normalized_names):
+                raise serializers.ValidationError(
+                    {"round_names": "Round names must be unique."}
                 )
 
         integer_fields = [
@@ -108,6 +155,62 @@ class CompanySerializer(serializers.ModelSerializer):
 
         return attrs
 
+    def get_configured_rounds(self, company):
+        return [
+            {"id": item.id, "name": item.name, "sequence": item.sequence}
+            for item in company.rounds.all()
+        ]
+
+    @staticmethod
+    def _sync_rounds(company, round_count=None, round_names=None):
+        if round_count is None and round_names is None:
+            return
+
+        names = [name.strip() for name in (round_names or [])]
+        count = round_count if round_count is not None else len(names)
+        names = names[:count]
+        names.extend(
+            f"Round {index}"
+            for index in range(len(names) + 1, count + 1)
+        )
+
+        existing = list(company.rounds.order_by("sequence", "id"))
+        for sequence, name in enumerate(names, start=1):
+            if sequence <= len(existing):
+                round_item = existing[sequence - 1]
+                if round_item.name != name:
+                    round_item.name = name
+                    round_item.save(update_fields=["name"])
+            else:
+                DriveRound.objects.create(
+                    company=company,
+                    name=name,
+                    sequence=sequence,
+                )
+
+        for round_item in existing[count:]:
+            if round_item.application_results.exists():
+                raise serializers.ValidationError(
+                    {"round_count": "Rounds with recorded results cannot be removed."}
+                )
+            round_item.delete()
+
+    @transaction.atomic
+    def create(self, validated_data):
+        round_count = validated_data.pop("round_count", None)
+        round_names = validated_data.pop("round_names", None)
+        company = super().create(validated_data)
+        self._sync_rounds(company, round_count, round_names)
+        return company
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        round_count = validated_data.pop("round_count", None)
+        round_names = validated_data.pop("round_names", None)
+        company = super().update(instance, validated_data)
+        self._sync_rounds(company, round_count, round_names)
+        return company
+
 
 class CompanyListSerializer(serializers.ModelSerializer):
     """
@@ -126,10 +229,17 @@ class CompanyListSerializer(serializers.ModelSerializer):
             "date",
             "venue",
             "salary_offered",
+            "total_registered",
             "total_selected",
+            "total_rounds",
             "registration_status",
             "drive_completed",
         ]
+
+    total_rounds = serializers.SerializerMethodField()
+
+    def get_total_rounds(self, company):
+        return company.rounds.count()
 
 
 class StudentCompanyDriveSerializer(serializers.ModelSerializer):
@@ -145,6 +255,9 @@ class StudentCompanyDriveSerializer(serializers.ModelSerializer):
         read_only=True
     )
     has_applied = serializers.BooleanField(read_only=True)
+    is_eligible = serializers.BooleanField(read_only=True)
+    eligibility_reasons = serializers.ListField(read_only=True)
+    feedback_completed = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Company
@@ -188,6 +301,9 @@ class StudentCompanyDriveSerializer(serializers.ModelSerializer):
             "registration_status",
             "drive_completed",
             "has_applied",
+            "is_eligible",
+            "eligibility_reasons",
+            "feedback_completed",
 
             # Uploaded files
             "files",
@@ -232,13 +348,40 @@ class DriveRoundSerializer(serializers.ModelSerializer):
         return value
 
 
+class StudentDriveFeedbackSerializer(serializers.ModelSerializer):
+    company = serializers.IntegerField(source="application.company_id", read_only=True)
+
+    class Meta:
+        model = StudentDriveFeedback
+        fields = [
+            "id",
+            "company",
+            "rating",
+            "package_value",
+            "number_of_rounds",
+            "rounds_info",
+            "job_profile",
+            "preparation",
+            "created_at",
+            "updated_at",
+        ]
+        read_only_fields = ["id", "company", "created_at", "updated_at"]
+
+    def validate_rating(self, value):
+        if value < 1 or value > 5:
+            raise serializers.ValidationError("Rating must be between 1 and 5.")
+        return value
+
+
 class DriveApplicationSerializer(serializers.ModelSerializer):
     company_name = serializers.CharField(source="company.company_name", read_only=True)
     drive_type = serializers.CharField(source="company.drive_type", read_only=True)
     salary_offered = serializers.CharField(source="company.salary_offered", read_only=True)
     internship_stipend = serializers.CharField(source="company.internship_stipend", read_only=True)
     venue = serializers.CharField(source="company.venue", read_only=True)
+    resume_file = serializers.FileField(read_only=True)
     student_name = serializers.SerializerMethodField()
+    student_email = serializers.EmailField(source="student.user.email", read_only=True)
     prn_number = serializers.CharField(source="student.prn_number", read_only=True)
     college_id = serializers.IntegerField(source="student.college_id", read_only=True)
     college_name = serializers.CharField(source="student.college.name", read_only=True)
@@ -252,10 +395,10 @@ class DriveApplicationSerializer(serializers.ModelSerializer):
         model = DriveApplication
         fields = [
             "id", "company", "company_name", "drive_type", "salary_offered",
-            "internship_stipend", "venue", "student", "student_name",
+            "internship_stipend", "venue", "student", "student_name", "student_email",
             "prn_number", "college_id", "college_name", "department_id",
-            "department_name", "year", "outcome", "rounds", "ready_for_decision",
-            "created_at", "updated_at",
+            "department_name", "year", "attendance_status", "outcome", "rounds", "ready_for_decision",
+            "resume_file", "created_at", "updated_at",
         ]
         read_only_fields = fields
 

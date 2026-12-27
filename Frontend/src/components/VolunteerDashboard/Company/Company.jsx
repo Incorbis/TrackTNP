@@ -12,7 +12,11 @@ import {
   UserCheck,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
-import { fetchVolunteerProfile } from "../../../Utils/api/volunteerApi";
+import {
+  fetchVolunteerProfile,
+  markVolunteerAttendance,
+  recordVolunteerRoundResult,
+} from "../../../Utils/api/volunteerApi";
 
 const Badge = ({ children, variant = "default", theme }) => {
   const baseStyles =
@@ -45,12 +49,24 @@ const driveStatus = (drive) => {
   return "ongoing";
 };
 
+const normalizeApplicant = (application) => ({
+  id: application.id,
+  drive_id: application.drive_id ?? application.company,
+  company_name: application.company_name,
+  name: application.name || application.student_name || "Student",
+  prn_number: application.prn_number,
+  department: application.department || application.department_name || "",
+  year: application.year,
+  outcome: application.outcome || "pending",
+  attendance_status: application.attendance_status || "pending",
+  rounds: application.rounds || [],
+});
+
 const VolunteerDashboard = () => {
   const { theme } = useTheme();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDriveId, setSelectedDriveId] = useState(null);
-  const [attendanceRecords, setAttendanceRecords] = useState({});
   const [assignedDrives, setAssignedDrives] = useState([]);
   const [applicants, setApplicants] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -123,7 +139,11 @@ const VolunteerDashboard = () => {
         ? [profile.assigned_drive]
         : [];
       setAssignedDrives(drives);
-      setApplicants(Array.isArray(profile.applicants) ? profile.applicants : []);
+      setApplicants(
+        Array.isArray(profile.applicants)
+          ? profile.applicants.map(normalizeApplicant)
+          : []
+      );
       setSelectedDriveId((prev) =>
         prev && drives.some((d) => d.id === prev)
           ? prev
@@ -168,26 +188,40 @@ const VolunteerDashboard = () => {
     }
   };
 
-  // Attendance marks are kept locally per drive+applicant for now;
-  // persisting them server-side is scheduled for the workflows phase.
-  const attendanceKey = (applicant) =>
-    `${applicant.drive_id}-${applicant.id}`;
-
-  const handleAttendanceChange = (applicant, round) => {
-    setAttendanceRecords((prev) => {
-      const key = attendanceKey(applicant);
-      const current = prev[key] || [];
-      return {
-        ...prev,
-        [key]: current.includes(round)
-          ? current.filter((r) => r !== round)
-          : [...current, round],
-      };
-    });
+  const replaceApplicant = (application) => {
+    const updated = normalizeApplicant(application);
+    setApplicants((previous) =>
+      previous.map((item) =>
+        item.id === updated.id ? { ...item, ...updated } : item
+      )
+    );
   };
 
-  const getRoundsAttended = (applicant) =>
-    attendanceRecords[attendanceKey(applicant)] || [];
+  const handleAttendanceChange = async (applicant, attendanceStatus) => {
+    try {
+      replaceApplicant(
+        await markVolunteerAttendance(applicant.id, attendanceStatus)
+      );
+    } catch (error) {
+      setError(
+        error.response?.data?.detail ||
+          "Could not save attendance. Please try again."
+      );
+    }
+  };
+
+  const handleRoundResult = async (applicant, round, result) => {
+    try {
+      replaceApplicant(
+        await recordVolunteerRoundResult(applicant.id, round.id, result)
+      );
+    } catch (error) {
+      setError(
+        error.response?.data?.detail ||
+          "Could not save the round result. Please try again."
+      );
+    }
+  };
 
   const selectedDrive = useMemo(
     () => assignedDrives.find((d) => d.id === selectedDriveId) || null,
@@ -224,7 +258,9 @@ const VolunteerDashboard = () => {
       "Rounds Marked",
     ];
     const rows = filteredApplicants.map((applicant, index) => {
-      const rounds = getRoundsAttended(applicant);
+      const rounds = (applicant.rounds || [])
+        .filter((round) => round.result === "passed")
+        .map((round) => round.name);
       return [
         index + 1,
         applicant.prn_number,
@@ -477,6 +513,9 @@ const VolunteerDashboard = () => {
                         Year
                       </th>
                       <th className={`px-4 py-3 text-left text-xs font-semibold ${themeStyles.textSecondary} uppercase tracking-wider`}>
+                        Attendance
+                      </th>
+                      <th className={`px-4 py-3 text-left text-xs font-semibold ${themeStyles.textSecondary} uppercase tracking-wider`}>
                         Outcome
                       </th>
                       <th className={`px-4 py-3 text-left text-xs font-semibold ${themeStyles.textSecondary} uppercase tracking-wider`}>
@@ -486,7 +525,8 @@ const VolunteerDashboard = () => {
                   </thead>
                   <tbody className={`divide-y ${themeStyles.tableBorder}`}>
                     {filteredApplicants.map((applicant) => {
-                      const rounds = getRoundsAttended(applicant);
+                      const rounds = applicant.rounds || [];
+                      const driveRounds = selectedDrive.rounds || rounds;
                       return (
                         <tr key={applicant.id} className={themeStyles.tableRowHover}>
                           <td className={`px-4 py-4 whitespace-nowrap text-sm ${themeStyles.textPrimary} font-medium`}>
@@ -500,6 +540,30 @@ const VolunteerDashboard = () => {
                           </td>
                           <td className={`px-4 py-4 whitespace-nowrap text-sm ${themeStyles.textSecondary} hidden sm:table-cell`}>
                             {applicant.year}
+                          </td>
+                          <td className="px-4 py-4 whitespace-nowrap">
+                            <div className="flex gap-2">
+                              <button
+                                onClick={() => handleAttendanceChange(applicant, "present")}
+                                className={`px-2 py-1 rounded text-xs font-semibold ${
+                                  applicant.attendance_status === "present"
+                                    ? "bg-green-600 text-white"
+                                    : themeStyles.buttonSecondary
+                                }`}
+                              >
+                                Present
+                              </button>
+                              <button
+                                onClick={() => handleAttendanceChange(applicant, "absent")}
+                                className={`px-2 py-1 rounded text-xs font-semibold ${
+                                  applicant.attendance_status === "absent"
+                                    ? "bg-red-600 text-white"
+                                    : themeStyles.buttonSecondary
+                                }`}
+                              >
+                                Absent
+                              </button>
+                            </div>
                           </td>
                           <td className={`px-4 py-4 whitespace-nowrap text-sm ${themeStyles.textSecondary}`}>
                             <Badge
@@ -520,21 +584,57 @@ const VolunteerDashboard = () => {
                             </Badge>
                           </td>
                           <td className="px-4 py-4 whitespace-nowrap">
-                            <div className="flex gap-2">
-                              {[1, 2, 3, 4, 5].map((round) => (
-                                <button
-                                  key={round}
-                                  onClick={() => handleAttendanceChange(applicant, round)}
-                                  title="Round mark is saved locally for now"
-                                  className={`w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold transition-all ${
-                                    rounds.includes(round)
-                                      ? "bg-green-500 text-white shadow-md"
-                                      : `${themeStyles.buttonSecondary}`
-                                  }`}
-                                >
-                                  {round}
-                                </button>
-                              ))}
+                            <div className="flex flex-wrap gap-2">
+                              {driveRounds.map((round, index) => {
+                                const previousRounds = driveRounds.filter(
+                                  (item) => item.sequence < round.sequence
+                                );
+                                const canMark =
+                                  applicant.attendance_status === "present" &&
+                                  previousRounds.every((item) =>
+                                    rounds.some(
+                                      (saved) =>
+                                        saved.id === item.id &&
+                                        saved.result === "passed"
+                                    )
+                                  );
+                                const state = rounds.find(
+                                  (item) => item.id === round.id
+                                )?.result || "pending";
+                                return (
+                                  <div key={round.id} className="flex items-center gap-1">
+                                    <span className={`text-xs ${themeStyles.textSecondary}`}>
+                                      {round.name || `Round ${index + 1}`}
+                                    </span>
+                                    <button
+                                      disabled={!canMark}
+                                      onClick={() => handleRoundResult(applicant, round, "passed")}
+                                      className={`px-2 py-1 rounded text-xs font-semibold ${
+                                        state === "passed"
+                                          ? "bg-green-600 text-white"
+                                          : canMark
+                                          ? "bg-green-100 text-green-800"
+                                          : "bg-slate-100 text-slate-400 cursor-not-allowed"
+                                      }`}
+                                    >
+                                      Pass
+                                    </button>
+                                    <button
+                                      disabled={!canMark}
+                                      onClick={() => handleRoundResult(applicant, round, "failed")}
+                                      className={`px-2 py-1 rounded text-xs font-semibold ${
+                                        state === "failed"
+                                          ? "bg-red-600 text-white"
+                                          : canMark
+                                          ? "bg-red-100 text-red-800"
+                                          : "bg-slate-100 text-slate-400 cursor-not-allowed"
+                                      }`}
+                                    >
+                                      Fail
+                                    </button>
+                                  </div>
+                                );
+                              })}
                             </div>
                           </td>
                         </tr>

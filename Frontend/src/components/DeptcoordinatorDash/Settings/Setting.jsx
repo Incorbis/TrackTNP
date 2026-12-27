@@ -1,4 +1,4 @@
-import React, { useState, createContext, useContext } from "react";
+import React, { useState, useEffect, createContext, useContext } from "react";
 import {
   Moon,
   Sun,
@@ -17,6 +17,7 @@ import {
   UserCog,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { departmentCoordinatorApi } from "../../../Utils/api/departmentCoordinatorAPI";
 
 // Light Theme Function
 const getLightTheme = () => ({
@@ -95,6 +96,19 @@ const SettingsContent = () => {
 
   const [saveStatus, setSaveStatus] = useState("");
   const [passwordStatus, setPasswordStatus] = useState("");
+
+  useEffect(() => {
+    departmentCoordinatorApi.fetchProfile().then((profile) => {
+      setFormData((previous) => ({
+        ...previous,
+        fullName: profile.full_name || previous.fullName,
+        email: profile.email || previous.email,
+        phone: profile.phone_number || previous.phone,
+        department: profile.department || previous.department,
+        role: profile.role || previous.role,
+      }));
+    }).catch(() => {});
+  }, []);
 
   const themeStyles = isDarkTheme ? getDarkTheme() : getLightTheme();
 

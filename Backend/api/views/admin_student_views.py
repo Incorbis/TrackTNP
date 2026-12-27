@@ -6,7 +6,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from api.models import College, Department, Student
-from api.permissions import IsAdmin
+from api.permissions import IsAdminOrStaff
 from api.serializers.student_serializers import (
     StudentAdminDetailSerializer,
     StudentAdminListSerializer,
@@ -15,13 +15,18 @@ from api.serializers.student_serializers import (
 
 
 class AdminStudentViewSet(viewsets.ModelViewSet):
-    permission_classes = [IsAdmin]
+    permission_classes = [IsAdminOrStaff]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
         queryset = Student.objects.select_related("user", "college", "department")
-        if not self.request.user.is_superuser:
-            queryset = queryset.filter(college__university_admin=self.request.user)
+        user = self.request.user
+        if user.role == "college_coordinator":
+            queryset = queryset.filter(college__staff__user=user, college__staff__role="college_coordinator", college__staff__status="active")
+        elif user.role == "department_coordinator":
+            queryset = queryset.filter(department__staff__user=user, department__staff__role="department_coordinator", department__staff__status="active")
+        elif not user.is_superuser:
+            queryset = queryset.filter(college__university_admin=user)
 
         college = self.request.query_params.get("college")
         department = self.request.query_params.get("department")

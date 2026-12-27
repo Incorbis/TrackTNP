@@ -71,15 +71,16 @@ const HistoryPageVolunteer = () => {
     return () => { active = false; };
   }, []);
 
-  const assignedDrive = volunteerProfile?.assigned_drive;
-  const volunteerHistory = assignedDrive?.drive_completed ? [{
-    id: assignedDrive.id,
-    companyName: assignedDrive.company_name,
-    driveDate: assignedDrive.date,
-    venue: assignedDrive.venue || "Not specified",
-    mode: assignedDrive.venue?.toLowerCase() === "online" ? "Online" : "Offline",
-    myRole: volunteerProfile.drive_name || "Assigned volunteer",
-  }] : [];
+  const volunteerHistory = (volunteerProfile?.assigned_drives || [])
+    .filter((drive) => drive.drive_completed)
+    .map((drive) => ({
+      id: drive.id,
+      companyName: drive.company_name,
+      driveDate: drive.date,
+      venue: drive.venue || "Not specified",
+      mode: drive.venue?.toLowerCase() === "online" ? "Online" : "Offline",
+      myRole: "Assigned volunteer",
+    }));
 
   const [searchTerm, setSearchTerm] = useState("");
 
@@ -124,7 +125,7 @@ const HistoryPageVolunteer = () => {
             {loading && <p className={`p-6 ${theme.textSecondary}`}>Loading volunteer history…</p>}
             {!loading && !loadError && filteredHistory.length === 0 && (
               <p className={`p-6 ${theme.textSecondary}`}>
-                No completed drive assignment is recorded. The current backend stores only your current assignment, not past assignment history.
+                No completed drive assignment is recorded yet.
               </p>
             )}
             {filteredHistory.map(drive => (

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Search,
   User,
@@ -10,6 +10,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { collegeCoordinatorApi } from "../../../Utils/api/collegeCoordinatorAPI";
 
 // Hardcoded student data
 const STUDENTS_DATA = [
@@ -316,6 +317,37 @@ const InfoItem = ({ icon, label, value, isDark }) => (
   </div>
 );
 
+const toStudentView = (student) => ({
+  ...student,
+  prn: student.prn_number || "",
+  personalInfo: {
+    firstName: student.first_name || "",
+    middleName: student.middle_name || "",
+    lastName: student.last_name || "",
+    gender: student.gender || "",
+    dateOfBirth: student.date_of_birth || "",
+    studentMobNo: student.student_mobile || "",
+    parentMobNo: student.parent_mobile || "",
+    studentEmail: student.student_email || student.user_email || "",
+    personalEmail: student.personal_email || "",
+    parentEmail: student.parent_email || "",
+    linkedin: student.linkedin || "",
+  },
+  pastQualifications: {
+    ssc: { board: "", schoolName: "", passingYear: "", percentage: "", city: "", state: "" },
+    hsc: { board: "", collegeName: "", passingYear: "", percentage: "", city: "", state: "" },
+  },
+  academicDetails: {
+    courseName: student.department_name || "",
+    yearOfCompletion: student.year || "",
+    collegeName: student.college_name || "",
+    branch: student.department_name || "",
+    division: "", rollNo: "", universityRegNo: "", honours: "", liveBacklogs: "", deadBacklogs: "", yearsDown: "",
+    feSem1: {}, feSem2: {}, seSem1: {}, seSem2: {}, teSem1: {}, teSem2: {}, beSem1: {}, beSem2: {},
+  },
+  otherInfo: { certificates: [], projects: [], internships: [], codingPlatforms: {}, technicalAchievements: "", nonTechnicalAchievements: "" },
+});
+
 // ── Main Component ────────────────────────────────────────────────────────────
 const TrackAndPlacement = () => {
   const { theme } = useTheme();
@@ -324,6 +356,15 @@ const TrackAndPlacement = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [students, setStudents] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+    collegeCoordinatorApi.fetchStudents()
+      .then((data) => mounted && setStudents(data.map(toStudentView)))
+      .catch(() => mounted && setStudents([]));
+    return () => { mounted = false; };
+  }, []);
 
   // Verification state
   const [showVerifyModal, setShowVerifyModal] = useState(false);
@@ -334,8 +375,8 @@ const TrackAndPlacement = () => {
   });
 
   const VERIFY_DOCS = (student) => [
-    { key: "ssc", label: "10th Marksheet (SSC)", detail: `${student.pastQualifications.ssc.percentage}% — ${student.pastQualifications.ssc.board}` },
-    { key: "hsc", label: "12th / Diploma Marksheet", detail: `${student.pastQualifications.hsc.percentage}% — ${student.pastQualifications.hsc.board}` },
+    { key: "ssc", label: "10th Marksheet (SSC)", detail: `${student.pastQualifications.ssc?.percentage || "Not available"}% — ${student.pastQualifications.ssc?.board || ""}` },
+    { key: "hsc", label: "12th / Diploma Marksheet", detail: `${student.pastQualifications.hsc?.percentage || "Not available"}% — ${student.pastQualifications.hsc?.board || ""}` },
     { key: "feMarksheet", label: "First Year (FE) Marksheet", detail: `Sem 1: ${student.academicDetails.feSem1.sgpa} | Sem 2: ${student.academicDetails.feSem2.sgpa}` },
     { key: "seMarksheet", label: "Second Year (SE) Marksheet", detail: `Sem 1: ${student.academicDetails.seSem1.sgpa} | Sem 2: ${student.academicDetails.seSem2.sgpa}` },
     { key: "teMarksheet", label: "Third Year (TE) Marksheet", detail: `Sem 1: ${student.academicDetails.teSem1.sgpa} | Sem 2: ${student.academicDetails.teSem2.sgpa}` },
@@ -348,14 +389,14 @@ const TrackAndPlacement = () => {
   const filteredStudents = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const query = searchQuery.toLowerCase();
-    return STUDENTS_DATA.filter(
+    return students.filter(
       (student) =>
         student.prn.toLowerCase().includes(query) ||
         `${student.personalInfo.firstName} ${student.personalInfo.lastName}`
           .toLowerCase()
           .includes(query)
     );
-  }, [searchQuery]);
+  }, [searchQuery, students]);
 
   const handleStudentSelect = (student) => {
     setSelectedStudent(student);

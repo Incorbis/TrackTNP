@@ -8,6 +8,7 @@ import {
   X,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { collegeCoordinatorApi } from "../../../Utils/api/collegeCoordinatorAPI";
 
 const CollgeCoordinatorCalendar = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
@@ -32,8 +33,18 @@ const CollgeCoordinatorCalendar = () => {
     const loadEvents = async () => {
       try {
         setLoading(true);
-        const result = await window.storage.get("calendar-events", true);
-        if (result?.value) setEvents(JSON.parse(result.value));
+        const result = await collegeCoordinatorApi.fetchEvents();
+        setEvents(result.map((event) => {
+          const start = new Date(event.start_date);
+          const end = new Date(event.end_date || event.start_date);
+          return {
+            ...event,
+            date: start.toDateString(),
+            startTime: start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            endTime: end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+            color: event.color || "#465FFF",
+          };
+        }));
       } catch {
         setEvents([]);
       } finally {

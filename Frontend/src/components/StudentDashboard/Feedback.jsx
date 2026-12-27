@@ -156,45 +156,14 @@ const PlacementFeedbackSystem = () => {
 
       try {
         // --------------------------------------------------------
-        // 1. Fetch all companies
-        // --------------------------------------------------------
+        const completedCompanies =
+          await companyApi.getStudentFeedbackDrives();
 
-        const allCompanies =
-          await companyApi.fetchCompanies();
-
-        const companiesArray = Array.isArray(allCompanies)
-          ? allCompanies
+        const companiesArray = Array.isArray(completedCompanies)
+          ? completedCompanies
           : [];
 
-        // --------------------------------------------------------
-        // 2. Only completed drives
-        // --------------------------------------------------------
-
-        const completedCompanies =
-          companiesArray.filter((company) => {
-            return (
-              company.drive_completed === true ||
-              company.drive_completed === "true" ||
-              company.drive_completed === "True" ||
-              company.drive_completed === 1
-            );
-          });
-
-        // --------------------------------------------------------
-        // 3. Check eligibility for student ID 1
-        // --------------------------------------------------------
-
-        const eligibleCompanies = [];
-
-        for (const company of completedCompanies) {
-          try {
-            const eligibility =
-              await companyApi.checkEligibility(
-                company.id
-              );
-
-            if (eligibility?.eligible === true) {
-              eligibleCompanies.push({
+        const eligibleCompanies = companiesArray.map((company) => ({
                 ...company,
 
                 id: company.id,
@@ -222,20 +191,7 @@ const PlacementFeedbackSystem = () => {
                 feedbackCompleted:
                   company.feedback_completed === true ||
                   company.feedbackCompleted === true,
-              });
-            }
-          } catch (eligibilityError) {
-            // ----------------------------------------------------
-            // If one company eligibility fails, do not break
-            // the complete feedback page.
-            // ----------------------------------------------------
-
-            console.error(
-              `Eligibility check failed for company ${company.id}`,
-              eligibilityError
-            );
-          }
-        }
+              }));
 
         if (isMounted) {
           setCompanies(eligibleCompanies);
@@ -363,7 +319,7 @@ const PlacementFeedbackSystem = () => {
   // SUBMIT FEEDBACK
   // ============================================================
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!selectedCompany) {
       alert("Please select a company.");
       return;
@@ -376,31 +332,33 @@ const PlacementFeedbackSystem = () => {
       return;
     }
 
-    // ----------------------------------------------------------
-    // Currently marking locally.
-    //
-    // When your backend feedback POST endpoint is available,
-    // this is where the API call can be added.
-    // ----------------------------------------------------------
+    try {
+      await companyApi.submitStudentDriveFeedback({
+        company: selectedCompany.id,
+        rating,
+        package_value: formData.packageValue,
+        number_of_rounds: formData.numberOfRounds,
+        rounds_info: formData.roundsInfo,
+        job_profile: formData.jobProfile,
+        preparation: formData.preparation,
+      });
 
-    setCompanies((prev) =>
-      prev.map((company) =>
-        company.id === selectedCompany.id
-          ? {
-              ...company,
-              feedbackCompleted: true,
-            }
-          : company
-      )
-    );
-
-    alert(
-      "Feedback submitted successfully!"
-    );
-
-    setShowFeedbackForm(false);
-
-    resetForm();
+      setCompanies((prev) =>
+        prev.map((company) =>
+          company.id === selectedCompany.id
+            ? { ...company, feedbackCompleted: true }
+            : company
+        )
+      );
+      alert("Feedback submitted successfully!");
+      setShowFeedbackForm(false);
+      resetForm();
+    } catch (error) {
+      alert(
+        error?.response?.data?.detail ||
+          "Unable to submit feedback. Please try again."
+      );
+    }
   };
 
   // ============================================================

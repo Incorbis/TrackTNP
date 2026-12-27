@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import {
   Search,
   User,
@@ -10,6 +10,7 @@ import {
   MapPin,
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
+import { departmentCoordinatorApi } from "../../../Utils/api/departmentCoordinatorAPI";
 
 // Hardcoded student data
 const STUDENTS_DATA = [
@@ -303,6 +304,43 @@ const STUDENTS_DATA = [
   },
 ];
 
+const toStudentView = (student) => ({
+  ...student,
+  prn: student.prn_number || "",
+  personalInfo: {
+    firstName: student.first_name || "",
+    middleName: student.middle_name || "",
+    lastName: student.last_name || "",
+    gender: student.gender || "",
+    dateOfBirth: student.date_of_birth || "",
+    studentMobNo: student.student_mobile || "",
+    parentMobNo: student.parent_mobile || "",
+    studentEmail: student.student_email || student.user_email || "",
+    personalEmail: student.personal_email || "",
+    parentEmail: student.parent_email || "",
+    linkedin: student.linkedin || "",
+  },
+  pastQualifications: {
+    ssc: { board: "", schoolName: "", passingYear: "", percentage: "", city: "", state: "" },
+    hsc: { board: "", collegeName: "", passingYear: "", percentage: "", city: "", state: "" },
+  },
+  academicDetails: {
+    courseName: student.department_name || "",
+    yearOfCompletion: student.year || "",
+    collegeName: student.college_name || "",
+    branch: student.department_name || "",
+    division: "",
+    rollNo: "",
+    universityRegNo: "",
+    honours: "",
+    liveBacklogs: "",
+    deadBacklogs: "",
+    yearsDown: "",
+    feSem1: {}, feSem2: {}, seSem1: {}, seSem2: {}, teSem1: {}, teSem2: {}, beSem1: {}, beSem2: {},
+  },
+  otherInfo: { certificates: [], projects: [], internships: [], codingPlatforms: {}, technicalAchievements: "", nonTechnicalAchievements: "" },
+});
+
 // ── Helper Component ──────────────────────────────────────────────────────────
 const InfoItem = ({ icon, label, value, isDark }) => (
   <div className="space-y-1">
@@ -324,6 +362,15 @@ const TrackAndPlacement = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedStudent, setSelectedStudent] = useState(null);
   const [showDropdown, setShowDropdown] = useState(false);
+  const [students, setStudents] = useState([]);
+
+  useEffect(() => {
+    let mounted = true;
+    departmentCoordinatorApi.fetchStudents()
+      .then((data) => mounted && setStudents(data.map(toStudentView)))
+      .catch(() => mounted && setStudents([]));
+    return () => { mounted = false; };
+  }, []);
 
   // Verification state
   const [showVerifyModal, setShowVerifyModal] = useState(false);
@@ -348,14 +395,14 @@ const TrackAndPlacement = () => {
   const filteredStudents = useMemo(() => {
     if (!searchQuery.trim()) return [];
     const query = searchQuery.toLowerCase();
-    return STUDENTS_DATA.filter(
+    return students.filter(
       (student) =>
         student.prn.toLowerCase().includes(query) ||
         `${student.personalInfo.firstName} ${student.personalInfo.lastName}`
           .toLowerCase()
           .includes(query)
     );
-  }, [searchQuery]);
+  }, [searchQuery, students]);
 
   const handleStudentSelect = (student) => {
     setSelectedStudent(student);

@@ -1,4 +1,7 @@
 from rest_framework import viewsets, permissions
+from rest_framework.response import Response
+from rest_framework.views import APIView
+from rest_framework.permissions import IsAuthenticated
 from api.models import Volunteer, Staff
 from api.serializers import VolunteerSerializer, StaffSerializer
 from api.permissions import IsAdmin
@@ -19,3 +22,24 @@ class StaffViewSet(viewsets.ModelViewSet):
         if not self.request.user.is_superuser:
             queryset = queryset.filter(college__university_admin=self.request.user)
         return queryset
+
+
+class StaffSelfView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        staff = Staff.objects.select_related("user", "college", "department").filter(
+            user=request.user, status="active"
+        ).first()
+        if not staff:
+            return Response({"detail": "Active staff profile not found."}, status=404)
+        return Response({
+            "id": staff.id,
+            "full_name": staff.user.get_full_name(),
+            "email": staff.user.email,
+            "phone_number": staff.user.phone_number,
+            "role": staff.role,
+            "college": staff.college.name,
+            "college_code": staff.college.code,
+            "department": staff.department.name if staff.department else "All departments",
+        })
