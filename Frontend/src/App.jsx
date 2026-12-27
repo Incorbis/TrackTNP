@@ -1,6 +1,7 @@
 import React from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useEffect } from "react";
+import { useAuth } from "./Utils/context/AuthContext";
 
 import MainPage from "./Pages/MainPage/main";
 import AuthApp from "./Pages/LoginSection/Auth";
@@ -79,21 +80,11 @@ function App() {
     }
   }, []);
 
-  const getStoredUserRole = () => {
-    return (
-      localStorage.getItem("userRole") ||
-      sessionStorage.getItem("userRole")
-    );
-  };
+  const { user } = useAuth();
 
   const ProtectedRoute = ({ allowedRoles, children }) => {
-    const role = getStoredUserRole();
-    const accessToken =
-      localStorage.getItem("accessToken") ||
-      sessionStorage.getItem("accessToken");
-
-    if (!accessToken) return <Navigate to="/login" replace />;
-    if (allowedRoles && !allowedRoles.includes(role)) {
+    if (!user) return <Navigate to="/login" replace />;
+    if (allowedRoles && !allowedRoles.includes(user.role)) {
       return <Navigate to="/" replace />;
     }
     return children;

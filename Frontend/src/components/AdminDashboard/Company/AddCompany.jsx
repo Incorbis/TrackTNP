@@ -25,6 +25,7 @@ import { useTheme } from "../../../Utils/context/ThemeContext";
 
 import {
   fetchCompanies,
+  getCompany,
   createCompany,
   updateCompany,
   deleteCompany,
@@ -32,7 +33,7 @@ import {
   companyFromApi,
   fetchColleges,
   fetchDepartments,
-} from "../../../Utils/api/companyApi";
+} from "../../../Utils/api/companyAPI";
 
 /* ============================================================
    BACKEND CHOICE VALUES
@@ -705,6 +706,22 @@ const CompanyManager = () => {
   const [editingId, setEditingId] =
     useState(null);
 
+  // Full-record fetch for the View/Edit/Stats modals. The list endpoint
+  // returns only a lightweight row, so every other field (eligibility
+  // lists, counts, PRNs, uploaded files) must come from GET
+  // /companies/{id}/ — the detail serializer with fields="__all__".
+  const [detailFetching, setDetailFetching] =
+    useState(false);
+
+  const [detailFetchError, setDetailFetchError] =
+    useState("");
+
+  const [statsFetching, setStatsFetching] =
+    useState(false);
+
+  const [statsFetchError, setStatsFetchError] =
+    useState("");
+
   const [additionalFiles, setAdditionalFiles] =
     useState([
       {
@@ -882,10 +899,20 @@ function handleInputChange(event) {
     return;
   }
 
-  setFormData((previous) => ({
-    ...previous,
-    [name]: value,
-  }));
+  setFormData((previous) => {
+    const updated = { ...previous, [name]: value };
+    // When the drive date changes, automatically keep month and year in
+    // sync so the backend receives consistent values and the admin never
+    // has to type the same information twice.
+    if (name === "date" && value) {
+      const parsed = new Date(value);
+      if (!Number.isNaN(parsed.getTime())) {
+        updated.month = String(parsed.getMonth() + 1);
+        updated.year = String(parsed.getFullYear());
+      }
+    }
+    return updated;
+  });
 }
 
   /* ============================================================
@@ -895,16 +922,22 @@ function handleInputChange(event) {
   const handleSubmit = async (
     action = "save"
   ) => {
-    if (collegeOptions.length === 0) {
-      setSaveError(
-        "No colleges are assigned to your account. Ask the platform superuser to configure them before creating a drive."
-      );
-      return;
-    }
-
-    if (editingId === null && formData.eligibleColleges.length === 0) {
-      setSaveError("Select at least one eligible college for this drive.");
-      return;
+    // On create, require at least one eligible college so the drive is
+    // not invisible to every student. On edit, skip this check — the
+    // existing record already has eligible colleges saved, and the admin
+    // may legitimately open the edit form before the async college list
+    // has resolved (or the non-superuser admin has no college assigned).
+    if (editingId === null) {
+      if (organizationError) {
+        setSaveError(
+          "College list failed to load. Refresh the page and try again."
+        );
+        return;
+      }
+      if (formData.eligibleColleges.length === 0) {
+        setSaveError("Select at least one eligible college for this drive.");
+        return;
+      }
     }
 
     setSaving(true);
@@ -1039,9 +1072,29 @@ function handleInputChange(event) {
      EDIT
      ============================================================ */
 
-  const handleEdit = (company) => {
+  // Fetch the full company record before opening the edit form. The
+  // table row comes from the list serializer and only carries a handful
+  // of fields, which is why the modal used to show empty inputs.
+  const handleEdit = async (company) => {
+    setDetailFetching(true);
+    setDetailFetchError("");
+
+    let fullCompany = company;
+
+    try {
+      const detail = await getCompany(company.id);
+      fullCompany = companyFromApi(detail);
+    } catch (error) {
+      console.error("Failed to load company detail for edit:", error);
+      setDetailFetchError(
+        "Couldn't load the full company record — some fields may be blank. Please retry."
+      );
+    } finally {
+      setDetailFetching(false);
+    }
+
     setFormData(
-      normalizeCompanyForForm(company, collegeOptions)
+      normalizeCompanyForForm(fullCompany, collegeOptions)
     );
 
     setAdditionalFiles([
@@ -1051,7 +1104,7 @@ function handleInputChange(event) {
       },
     ]);
 
-    setEditingId(company.id);
+    setEditingId(fullCompany.id);
 
     setViewMode(false);
 
@@ -1064,9 +1117,26 @@ function handleInputChange(event) {
      VIEW
      ============================================================ */
 
-  const handleView = (company) => {
+  const handleView = async (company) => {
+    setDetailFetching(true);
+    setDetailFetchError("");
+
+    let fullCompany = company;
+
+    try {
+      const detail = await getCompany(company.id);
+      fullCompany = companyFromApi(detail);
+    } catch (error) {
+      console.error("Failed to load company detail for view:", error);
+      setDetailFetchError(
+        "Couldn't load the full company record — some fields may be blank. Please retry."
+      );
+    } finally {
+      setDetailFetching(false);
+    }
+
     setFormData(
-      normalizeCompanyForForm(company, collegeOptions)
+      normalizeCompanyForForm(fullCompany, collegeOptions)
     );
 
     setAdditionalFiles([]);
@@ -1123,8 +1193,25 @@ function handleInputChange(event) {
      STATISTICS
      ============================================================ */
 
-  const handleStatsClick = (company) => {
-    setSelectedCompany(company);
+  const handleStatsClick = async (company) => {
+    setStatsFetching(true);
+    setStatsFetchError("");
+
+    let fullCompany = company;
+
+    try {
+      const detail = await getCompany(company.id);
+      fullCompany = companyFromApi(detail);
+    } catch (error) {
+      console.error("Failed to load company detail for stats:", error);
+      setStatsFetchError(
+        "Couldn't load the full statistics record — some numbers may be missing. Please retry."
+      );
+    } finally {
+      setStatsFetching(false);
+    }
+
+    setSelectedCompany(fullCompany);
 
     setShowStatsModal(true);
   };
@@ -1600,6 +1687,30 @@ function handleInputChange(event) {
 
                 <div className="p-6 space-y-6 overflow-y-auto max-h-[calc(90vh-100px)]">
 
+                  {/* STATS FETCH FEEDBACK */}
+
+                  {statsFetching && (
+                    <div className="flex items-center gap-3 px-4 py-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                      <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+                      <p className={`text-sm ${themeStyles.textSecondary}`}>
+                        Loading full statistics record…
+                      </p>
+                    </div>
+                  )}
+
+                  {statsFetchError && (
+                    <div
+                      className={`flex items-start gap-3 px-4 py-3 rounded-lg border ${themeStyles.errorBg} ${themeStyles.errorBorder}`}
+                    >
+                      <AlertCircle
+                        className={`h-5 w-5 shrink-0 ${themeStyles.errorText}`}
+                      />
+                      <p className={`text-sm ${themeStyles.errorText}`}>
+                        {statsFetchError}
+                      </p>
+                    </div>
+                  )}
+
                   <div>
                     <h3
                       className={`text-lg font-semibold ${themeStyles.textPrimary} mb-4`}
@@ -1952,6 +2063,30 @@ function handleInputChange(event) {
 
               <div className="p-6 space-y-6 overflow-y-auto max-h-[calc(95vh-90px)]">
 
+                {/* DETAIL FETCH FEEDBACK (View/Edit) */}
+
+                {detailFetching && (
+                  <div className="flex items-center gap-3 px-4 py-3 rounded-lg border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                    <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
+                    <p className={`text-sm ${themeStyles.textSecondary}`}>
+                      Loading full company record…
+                    </p>
+                  </div>
+                )}
+
+                {detailFetchError && (
+                  <div
+                    className={`flex items-start gap-3 px-4 py-3 rounded-lg border ${themeStyles.errorBg} ${themeStyles.errorBorder}`}
+                  >
+                    <AlertCircle
+                      className={`h-5 w-5 shrink-0 ${themeStyles.errorText}`}
+                    />
+                    <p className={`text-sm ${themeStyles.errorText}`}>
+                      {detailFetchError}
+                    </p>
+                  </div>
+                )}
+
                 {/* ERROR */}
 
                 {!viewMode &&
@@ -1988,24 +2123,6 @@ function handleInputChange(event) {
                       label="Date"
                       name="date"
                       type="date"
-                      required
-                      {...fieldProps}
-                    />
-
-                    <InputField
-                      label="Month"
-                      name="month"
-                      type="number"
-                      min="1"
-                      max="12"
-                      required
-                      {...fieldProps}
-                    />
-
-                    <InputField
-                      label="Year"
-                      name="year"
-                      type="number"
                       required
                       {...fieldProps}
                     />

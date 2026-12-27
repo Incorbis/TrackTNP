@@ -121,46 +121,63 @@ const VolunteerOverview = () => {
     fetchVolunteerProfile()
       .then((profile) => { if (active) setVolunteerProfile(profile); })
       .catch((error) => {
-        if (active) setLoadError(error.response?.data?.detail || error.message || "Could not load your assigned drive.");
+        if (active) setLoadError(error.response?.data?.detail || error.message || "Could not load your assigned drives.");
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
-  const assignedDrive = volunteerProfile?.assigned_drive;
-  const driveStatus = assignedDrive?.drive_completed
-    ? "completed"
-    : assignedDrive?.date >= new Date().toISOString().slice(0, 10)
-    ? "upcoming"
-    : "ongoing";
-  const upcomingDrives = assignedDrive ? [{
-    id: assignedDrive.id,
-    companyName: assignedDrive.company_name,
-    role: assignedDrive.job_profile || assignedDrive.drive_type || "Placement drive",
-    driveDate: assignedDrive.date,
-    location: assignedDrive.venue || "Not specified",
-    mode: assignedDrive.venue?.toLowerCase() === "online" ? "Online" : "Offline",
-    status: driveStatus,
-    totalRegistered: assignedDrive.total_registered,
+  // Multi-drive support: consume the full assigned_drives list, falling
+  // back to the legacy single-drive key while UI surfaces migrate.
+  const assignedDrives = volunteerProfile
+    ? Array.isArray(volunteerProfile.assigned_drives) &&
+      volunteerProfile.assigned_drives.length > 0
+      ? volunteerProfile.assigned_drives
+      : volunteerProfile.assigned_drive
+      ? [volunteerProfile.assigned_drive]
+      : []
+    : [];
+
+  const driveStatusOf = (drive) => {
+    if (drive.drive_completed) return "completed";
+    const driveDate = drive.date ? new Date(drive.date) : null;
+    if (driveDate && driveDate.getTime() > Date.now()) return "upcoming";
+    return "ongoing";
+  };
+
+  const upcomingDrives = assignedDrives.map((drive) => ({
+    id: drive.id,
+    companyName: drive.company_name,
+    role: drive.job_profile || drive.drive_type || "Placement drive",
+    driveDate: drive.date,
+    location: drive.venue || "Not specified",
+    mode: drive.venue?.toLowerCase() === "online" ? "Online" : "Offline",
+    status: driveStatusOf(drive),
+    totalRegistered: drive.total_registered,
     myRole: volunteerProfile.drive_name || "Assigned volunteer",
-  }] : [];
+  }));
   const recentNotifications = [];
-  const volunteerHistory = assignedDrive?.drive_completed ? [{
-    id: assignedDrive.id,
-    companyName: assignedDrive.company_name,
-    driveDate: assignedDrive.date,
-    studentsAttended: assignedDrive.candidates_present,
-  }] : [];
+  const volunteerHistory = assignedDrives
+    .filter((drive) => drive.drive_completed)
+    .map((drive) => ({
+      id: drive.id,
+      companyName: drive.company_name,
+      driveDate: drive.date,
+      studentsAttended: drive.candidates_present,
+    }));
 
   const stats = useMemo(() => {
     return {
       totalDrives: upcomingDrives.length,
       upcomingCount: upcomingDrives.filter((d) => d.status === "upcoming").length,
       completedDrives: volunteerHistory.length,
-      totalStudentsHelped: assignedDrive?.candidates_present || 0,
+      totalStudentsHelped: assignedDrives.reduce(
+        (sum, drive) => sum + (drive.candidates_present || 0),
+        0
+      ),
       unreadNotifications: recentNotifications.filter((n) => !n.isRead).length,
     };
-  }, [upcomingDrives, volunteerHistory, recentNotifications, assignedDrive]);
+  }, [upcomingDrives, volunteerHistory, recentNotifications, assignedDrives]);
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
@@ -325,9 +342,9 @@ const VolunteerOverview = () => {
                 </div>
 
                 <div className="space-y-4">
-                  {loading && <p className={themeStyles.textSecondary}>Loading assigned drive…</p>}
+                  {loading && <p className={themeStyles.textSecondary}>Loading assigned drives…</p>}
                   {!loading && !loadError && upcomingDrives.length === 0 && (
-                    <p className={themeStyles.textSecondary}>No drive is currently assigned to your account.</p>
+                    <p className={themeStyles.textSecondary}>No drives are currently assigned to your account.</p>
                   )}
                   {upcomingDrives.slice(0, 3).map((drive) => (
                     <div
@@ -490,7 +507,7 @@ const VolunteerOverview = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               {!loading && volunteerHistory.length === 0 && (
                 <p className={`text-sm ${themeStyles.textSecondary} md:col-span-3`}>
-                  No completed drive assignment is recorded yet.
+                  No completed drive assignments are recorded yet.
                 </p>
               )}
               {volunteerHistory.map((drive) => (

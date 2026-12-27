@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+﻿import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { ChevronLeft, Eye, EyeOff, Moon, Sun } from "lucide-react";
 import { apiClient } from "../../Utils/api/client";
+import { useAuth } from "../../Utils/context/AuthContext";
 
 function ThemeToggleButton({ theme, toggleTheme }) {
   return (
@@ -15,7 +16,6 @@ function ThemeToggleButton({ theme, toggleTheme }) {
 }
 
 export default function AuthApp() {
-  const [currentPage, setCurrentPage] = useState("signin");
   const [theme, setTheme] = useState("light");
   const [showPassword, setShowPassword] = useState(false);
   const [isChecked, setIsChecked] = useState(false);
@@ -23,9 +23,8 @@ export default function AuthApp() {
   const [password, setPassword] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authError, setAuthError] = useState("");
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
   const navigateTo = useNavigate();
+  const { login } = useAuth();
   const LightLogo = "/src/assets/LightLogo.png";
 
   useEffect(() => {
@@ -52,11 +51,6 @@ export default function AuthApp() {
     }
   };
 
-  const navigate = (page) => {
-    setCurrentPage(page);
-    setShowPassword(false);
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
     setAuthError("");
@@ -65,15 +59,8 @@ export default function AuthApp() {
     try {
       const { data } = await apiClient.post("/auth/login/", { email, password });
 
-      const storage = isChecked ? localStorage : sessionStorage;
-      const otherStorage = isChecked ? sessionStorage : localStorage;
-      ["accessToken", "refreshToken", "userRole", "user"].forEach((key) => {
-        otherStorage.removeItem(key);
-      });
-      storage.setItem("accessToken", data.access);
-      storage.setItem("refreshToken", data.refresh);
-      storage.setItem("userRole", data.user.role);
-      storage.setItem("user", JSON.stringify(data.user));
+      // Persist tokens + user via AuthContext (respects "remember me")
+      login(data, isChecked);
 
       // Students who haven't completed their profile go to first-time login
       if (data.user.role === "student" && !data.user.is_verified) {
@@ -239,205 +226,6 @@ export default function AuthApp() {
       </div>
     </div>
   );
-
-  const renderSignUpForm = () => (
-    <div className="flex flex-col flex-1 w-full overflow-y-auto lg:w-1/2 no-scrollbar">
-      <div className="w-full max-w-md mx-auto mb-5 sm:pt-10">
-        <a href="/">
-          <button
-            className="inline-flex items-center text-sm transition-colors"
-            style={{ color: "var(--text-secondary)" }}
-          >
-            <ChevronLeft className="w-5 h-5" />
-            Back
-          </button>
-        </a>
-      </div>
-      <div className="flex flex-col justify-center flex-1 w-full max-w-md mx-auto">
-        <div>
-          <div className="mb-5 sm:mb-8">
-            <h1
-              className="mb-2 font-semibold text-3xl sm:text-4xl"
-              style={{ color: "var(--text-primary)" }}
-            >
-              Sign Up
-            </h1>
-            <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-              Enter your email and password to sign up!
-            </p>
-          </div>
-          <div>
-            <form onSubmit={handleSubmit}>
-              <div className="space-y-5">
-                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <div className="sm:col-span-1">
-                    <label
-                      className="block mb-2 text-sm font-medium"
-                      style={{ color: "var(--text-primary)" }}
-                    >
-                      First Name<span style={{ color: "var(--error)" }}>*</span>
-                    </label>
-                    <input
-                      className="w-full px-4 py-3 text-sm border rounded-lg focus:outline-none focus:ring-2 transition"
-                      style={{
-                        backgroundColor: "var(--bg)",
-                        borderColor: "var(--surface)",
-                        color: "var(--text-primary)",
-                      }}
-                      type="text"
-                      placeholder="Enter your first name"
-                      value={firstName}
-                      onChange={(e) => setFirstName(e.target.value)}
-                      required
-                    />
-                  </div>
-                  <div className="sm:col-span-1">
-                    <label
-                      className="block mb-2 text-sm font-medium"
-                      style={{ color: "var(--text-primary)" }}
-                    >
-                      Last Name<span style={{ color: "var(--error)" }}>*</span>
-                    </label>
-                    <input
-                      className="w-full px-4 py-3 text-sm border rounded-lg focus:outline-none focus:ring-2 transition"
-                      style={{
-                        backgroundColor: "var(--bg)",
-                        borderColor: "var(--surface)",
-                        color: "var(--text-primary)",
-                      }}
-                      type="text"
-                      placeholder="Enter your last name"
-                      value={lastName}
-                      onChange={(e) => setLastName(e.target.value)}
-                      required
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label
-                    className="block mb-2 text-sm font-medium"
-                    style={{ color: "var(--text-primary)" }}
-                  >
-                    Email<span style={{ color: "var(--error)" }}>*</span>
-                  </label>
-                  <input
-                    className="w-full px-4 py-3 text-sm border rounded-lg focus:outline-none focus:ring-2 transition"
-                    style={{
-                      backgroundColor: "var(--bg)",
-                      borderColor: "var(--surface)",
-                      color: "var(--text-primary)",
-                    }}
-                    type="email"
-                    placeholder="Enter your email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    autoComplete="email"
-                    required
-                  />
-                </div>
-                <div>
-                  <label
-                    className="block mb-2 text-sm font-medium"
-                    style={{ color: "var(--text-primary)" }}
-                  >
-                    Password<span style={{ color: "var(--error)" }}>*</span>
-                  </label>
-                  <div className="relative">
-                    <input
-                      className="w-full px-4 py-3 text-sm border rounded-lg focus:outline-none focus:ring-2 transition"
-                      style={{
-                        backgroundColor: "var(--bg)",
-                        borderColor: "var(--surface)",
-                        color: "var(--text-primary)",
-                      }}
-                      placeholder="Enter your password"
-                      type={showPassword ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      autoComplete="new-password"
-                      required
-                    />
-                    <span
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute z-30 -translate-y-1/2 cursor-pointer right-4 top-1/2"
-                    >
-                      {showPassword ? (
-                        <Eye
-                          className="w-5 h-5"
-                          style={{ color: "var(--text-secondary)" }}
-                        />
-                      ) : (
-                        <EyeOff
-                          className="w-5 h-5"
-                          style={{ color: "var(--text-secondary)" }}
-                        />
-                      )}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <input
-                    type="checkbox"
-                    checked={isChecked}
-                    onChange={(e) => setIsChecked(e.target.checked)}
-                    className="w-5 h-5 rounded cursor-pointer"
-                    style={{ accentColor: "var(--brand)" }}
-                  />
-                  <p
-                    className="inline-block text-sm font-normal"
-                    style={{ color: "var(--text-secondary)" }}
-                  >
-                    By creating an account means you agree to the{" "}
-                    <span style={{ color: "var(--text-primary)" }}>
-                      Terms and Conditions,
-                    </span>{" "}
-                    and our{" "}
-                    <span style={{ color: "var(--text-primary)" }}>
-                      Privacy Policy
-                    </span>
-                  </p>
-                </div>
-                {authError && (
-                  <p className="text-sm" style={{ color: "var(--brand)" }} role="status">
-                    {authError}
-                  </p>
-                )}
-                <div>
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="flex items-center justify-center w-full px-4 py-3 text-sm font-medium text-white transition rounded-lg shadow-lg"
-                    style={{
-                      backgroundColor: "var(--brand)",
-                      opacity: isSubmitting ? 0.7 : 1,
-                    }}
-                  >
-                    {isSubmitting ? "Submitting..." : "Sign Up"}
-                  </button>
-                </div>
-              </div>
-            </form>
-            <div className="justify-center flex mt-5">
-              <p
-                className="text-sm font-normal text-center sm:text-start"
-                style={{ color: "var(--text-primary)" }}
-              >
-                Already have an account?{" "}
-                <button
-                  onClick={() => navigate("signin")}
-                  className="hover:underline"
-                  style={{ color: "var(--brand)" }}
-                >
-                  Sign In
-                </button>
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <div
       className="relative p-6 sm:p-0"
@@ -482,8 +270,7 @@ export default function AuthApp() {
         className="relative flex flex-col justify-center w-full h-screen lg:flex-row sm:p-0"
         style={{ backgroundColor: "var(--bg)" }}
       >
-        {currentPage === "signin" && renderSignInForm()}
-        {currentPage === "signup" && renderSignUpForm()}
+        {renderSignInForm()}
         <div className="items-center hidden w-full h-full lg:w-1/2 bg-gradient-to-br from-blue-600 to-blue-800 dark:from-blue-900 dark:to-gray-900 lg:grid">
           <div className="relative flex items-center justify-center">
             <div className="absolute inset-0 pointer-events-none opacity-20">

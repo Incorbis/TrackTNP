@@ -2,13 +2,17 @@ import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Upload, User, Sun, Moon, ChevronLeft, ChevronRight, UserCircle, FileText, GraduationCap, Award, Briefcase, Code } from "lucide-react";
 import { apiClient } from "../Utils/api/client";
+import { useAuth } from "../Utils/context/AuthContext";
+import { uploadStudentProfileImage } from "../Utils/api/studentOverviewApi";
 
 const FirstTimeLogin = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [profileImage, setProfileImage] = useState(null);
+  const [profileImageFile, setProfileImageFile] = useState(null);
   const [qualificationType, setQualificationType] = useState("hsc");
   const [theme, setTheme] = useState("light");
   const navigateTo = useNavigate();
+  const { markVerified } = useAuth();
 
   const totalSteps = 6;
   const isDarkTheme = theme === "dark";
@@ -151,6 +155,7 @@ const FirstTimeLogin = () => {
   const handleImageUpload = (e) => {
     const file = e.target.files[0];
     if (file) {
+      setProfileImageFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setProfileImage(reader.result);
@@ -456,10 +461,19 @@ const FirstTimeLogin = () => {
 
       await apiClient.patch("/students/complete-profile/", payload);
 
-      // Update stored user object so other parts of the app know profile is done
-      const storage = localStorage.getItem("user") ? localStorage : sessionStorage;
-      const storedUser = JSON.parse(storage.getItem("user") || "{}");
-      storage.setItem("user", JSON.stringify({ ...storedUser, is_verified: true }));
+      // Persist the profile photo (the wizard requires it but previously
+      // only kept a local base64 preview). Best-effort: a storage failure
+      // must not block profile completion.
+      if (profileImageFile) {
+        try {
+          await uploadStudentProfileImage(profileImageFile);
+        } catch (uploadErr) {
+          console.error("Profile image upload failed:", uploadErr);
+        }
+      }
+
+      // Update AuthContext so ProtectedRoute knows profile is complete
+      markVerified();
 
       navigateTo("/studentdashboard");
     } catch (err) {

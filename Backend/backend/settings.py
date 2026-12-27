@@ -5,6 +5,8 @@ Django settings for backend project.
 import os
 from datetime import timedelta
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -15,10 +17,15 @@ load_dotenv(BASE_DIR / '.env')
 
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-development-only-change-me')
+_default_secret = 'django-insecure-development-only-change-me'
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', _default_secret)
 
-# SECURITY WARNING: don't run with debug turned on in production!
+# Fail fast in production builds if the secret key was never configured.
 DEBUG = os.getenv('DJANGO_DEBUG', 'False').lower() in {'1', 'true', 'yes'}
+if not DEBUG and SECRET_KEY == _default_secret:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY must be set to a real secret when DEBUG is disabled."
+    )
 
 ALLOWED_HOSTS = [host.strip() for host in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if host.strip()]
 

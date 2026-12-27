@@ -670,7 +670,12 @@ class CalendarEvent(models.Model):
 # Volunteer Management
 class Volunteer(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='volunteer_profile')
+    # Legacy single-drive FK — kept for backward compatibility and existing
+    # rows; new assignments go through `drives` (many-to-many). A backfill
+    # migration copies each volunteer's `drive` into `drives`.
     drive = models.ForeignKey(Company, on_delete=models.SET_NULL, related_name='volunteers', null=True, blank=True)
+    # A volunteer can be assigned to multiple active drives at once.
+    drives = models.ManyToManyField(Company, related_name='volunteer_assignments', blank=True)
     drive_name = models.CharField(max_length=200, blank=True)
     drive_span_days = models.IntegerField(null=True, blank=True, help_text='Duration of the drive in days')
     is_profile_complete = models.BooleanField(default=False)

@@ -23,6 +23,182 @@ from api.permissions import IsAdminOrStaff, IsStudent
 
 
 # ============================================================
+# ELIGIBILITY CHECK (shared by the student drive list and stats)
+# ============================================================
+
+def check_student_company_eligibility(student, company):
+    """
+    Evaluate a student against a company drive's eligibility rules.
+
+    Returns {"eligible": bool, "reasons": [str, ...]}.
+    Kept at module level so other views (e.g. student overview stats)
+    can reuse the exact same rules as the drive list/apply flow.
+    """
+    reasons = []
+
+    # ----------------------------------------------------
+    # 1. Batch / Year
+    # ----------------------------------------------------
+
+    if company.eligible_batch_years:
+
+        eligible_years = [
+            str(year)
+            for year in company.eligible_batch_years
+        ]
+
+        if str(student.year) not in eligible_years:
+
+            reasons.append(
+                "Student batch is not eligible."
+            )
+
+    # ----------------------------------------------------
+    # 2. Branch
+    # ----------------------------------------------------
+
+    if company.eligible_branches:
+
+        eligible_branches = [
+            str(branch)
+            for branch in company.eligible_branches
+        ]
+
+        student_branch = str(
+            student.department
+        )
+
+        if student_branch not in eligible_branches:
+
+            reasons.append(
+                "Student branch is not eligible."
+            )
+
+    # ----------------------------------------------------
+    # 3. College
+    # ----------------------------------------------------
+
+    if company.eligible_colleges:
+
+        eligible_colleges = [
+            str(college)
+            for college in company.eligible_colleges
+        ]
+
+        student_college = str(
+            student.college
+        )
+
+        if student_college not in eligible_colleges:
+
+            reasons.append(
+                "Student college is not eligible."
+            )
+
+    # ----------------------------------------------------
+    # 4. SSC
+    # ----------------------------------------------------
+
+    if company.ssc_criteria is not None:
+
+        ssc = student.qualifications.filter(
+            qualification_type="ssc"
+        ).first()
+
+        if ssc is None:
+
+            reasons.append(
+                "SSC qualification is not available."
+            )
+
+        elif ssc.percentage < company.ssc_criteria:
+
+            reasons.append(
+                "SSC percentage does not meet the criteria."
+            )
+
+    # ----------------------------------------------------
+    # 5. HSC
+    # ----------------------------------------------------
+
+    if company.hsc_criteria is not None:
+
+        hsc = student.qualifications.filter(
+            qualification_type="hsc"
+        ).first()
+
+        if hsc is None:
+
+            reasons.append(
+                "HSC qualification is not available."
+            )
+
+        elif hsc.percentage < company.hsc_criteria:
+
+            reasons.append(
+                "HSC percentage does not meet the criteria."
+            )
+
+    # ----------------------------------------------------
+    # 6. CGPA
+    # ----------------------------------------------------
+
+    if company.cgpa_criteria is not None:
+
+        semester_results = (
+            student.semester_results.all()
+        )
+
+        if not semester_results.exists():
+
+            reasons.append(
+                "Semester results are not available."
+            )
+
+        else:
+
+            total_sgpa = sum(
+                float(result.sgpa)
+                for result in semester_results
+            )
+
+            average_cgpa = (
+                total_sgpa /
+                semester_results.count()
+            )
+
+            if average_cgpa < float(
+                company.cgpa_criteria
+            ):
+
+                reasons.append(
+                    "CGPA does not meet the criteria."
+                )
+
+    # ----------------------------------------------------
+    # 7. Backlogs
+    # ----------------------------------------------------
+
+    if company.backlog_criteria:
+
+        if student.live_backlogs > 0:
+
+            reasons.append(
+                "Student has live backlogs."
+            )
+
+    # ----------------------------------------------------
+    # FINAL RESULT
+    # ----------------------------------------------------
+
+    return {
+        "eligible": len(reasons) == 0,
+        "reasons": reasons,
+    }
+
+
+
+# ============================================================
 # COMPANY VIEWSET
 # ============================================================
 
@@ -193,175 +369,11 @@ class StudentCompanyDriveViewSet(viewsets.ViewSet):
     # CHECK COMPANY ELIGIBILITY
     # ========================================================
 
-    def check_company_eligibility(
-        self,
-        student,
-        company
-    ):
-
-        reasons = []
-
-        # ----------------------------------------------------
-        # 1. Batch / Year
-        # ----------------------------------------------------
-
-        if company.eligible_batch_years:
-
-            eligible_years = [
-                str(year)
-                for year in company.eligible_batch_years
-            ]
-
-            if str(student.year) not in eligible_years:
-
-                reasons.append(
-                    "Student batch is not eligible."
-                )
-
-        # ----------------------------------------------------
-        # 2. Branch
-        # ----------------------------------------------------
-
-        if company.eligible_branches:
-
-            eligible_branches = [
-                str(branch)
-                for branch in company.eligible_branches
-            ]
-
-            student_branch = str(
-                student.department
-            )
-
-            if student_branch not in eligible_branches:
-
-                reasons.append(
-                    "Student branch is not eligible."
-                )
-
-        # ----------------------------------------------------
-        # 3. College
-        # ----------------------------------------------------
-
-        if company.eligible_colleges:
-
-            eligible_colleges = [
-                str(college)
-                for college in company.eligible_colleges
-            ]
-
-            student_college = str(
-                student.college
-            )
-
-            if student_college not in eligible_colleges:
-
-                reasons.append(
-                    "Student college is not eligible."
-                )
-
-        # ----------------------------------------------------
-        # 4. SSC
-        # ----------------------------------------------------
-
-        if company.ssc_criteria is not None:
-
-            ssc = student.qualifications.filter(
-                qualification_type="ssc"
-            ).first()
-
-            if ssc is None:
-
-                reasons.append(
-                    "SSC qualification is not available."
-                )
-
-            elif ssc.percentage < company.ssc_criteria:
-
-                reasons.append(
-                    "SSC percentage does not meet the criteria."
-                )
-
-        # ----------------------------------------------------
-        # 5. HSC
-        # ----------------------------------------------------
-
-        if company.hsc_criteria is not None:
-
-            hsc = student.qualifications.filter(
-                qualification_type="hsc"
-            ).first()
-
-            if hsc is None:
-
-                reasons.append(
-                    "HSC qualification is not available."
-                )
-
-            elif hsc.percentage < company.hsc_criteria:
-
-                reasons.append(
-                    "HSC percentage does not meet the criteria."
-                )
-
-        # ----------------------------------------------------
-        # 6. CGPA
-        # ----------------------------------------------------
-
-        if company.cgpa_criteria is not None:
-
-            semester_results = (
-                student.semester_results.all()
-            )
-
-            if not semester_results.exists():
-
-                reasons.append(
-                    "Semester results are not available."
-                )
-
-            else:
-
-                total_sgpa = sum(
-                    float(result.sgpa)
-                    for result in semester_results
-                )
-
-                average_cgpa = (
-                    total_sgpa /
-                    semester_results.count()
-                )
-
-                if average_cgpa < float(
-                    company.cgpa_criteria
-                ):
-
-                    reasons.append(
-                        "CGPA does not meet the criteria."
-                    )
-
-        # ----------------------------------------------------
-        # 7. Backlogs
-        # ----------------------------------------------------
-
-        if company.backlog_criteria:
-
-            if student.live_backlogs > 0:
-
-                reasons.append(
-                    "Student has live backlogs."
-                )
-
-        # ----------------------------------------------------
-        # FINAL RESULT
-        # ----------------------------------------------------
-
-        return {
-            "eligible": len(reasons) == 0,
-            "reasons": reasons,
-        }
+    def check_company_eligibility(self, student, company):
+        return check_student_company_eligibility(student, company)
 
     # ========================================================
+    # GET STUDENT COMPANY DRIVES    # ========================================================
     # GET STUDENT COMPANY DRIVES
     # ========================================================
 

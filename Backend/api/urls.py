@@ -21,6 +21,8 @@ from api.views.volunteer_views import VolunteerSelfView
 from api.views.org_views import CollegeViewSet, DepartmentViewSet
 from api.views.admin_student_views import AdminStudentViewSet
 from api.views.student_views import StudentProfileCompleteView
+from api.views.overview_views import AdminOverviewStatsView
+from api.views.student_overview_views import StudentOverviewStatsView
 
 
 router = DefaultRouter()
@@ -101,6 +103,8 @@ urlpatterns = [
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
     path("volunteer/me/", VolunteerSelfView.as_view(), name="volunteer-self"),
     path("students/complete-profile/", StudentProfileCompleteView.as_view(), name="student-complete-profile"),
+    path("student/overview-stats/", StudentOverviewStatsView.as_view(), name="student-overview-stats"),
+    path("admin/overview-stats/", AdminOverviewStatsView.as_view(), name="admin-overview-stats"),
     path(
         "",
         include(router.urls),

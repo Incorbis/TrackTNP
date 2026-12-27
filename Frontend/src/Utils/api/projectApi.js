@@ -1,23 +1,13 @@
-// Utils/api/projectApi.js
-import axios from "axios"; // or your existing http client
+import { apiClient } from "./client";
 
-const BASE_URL = "http://localhost:8000/api/projects/";
+export const getProjects = () =>
+  apiClient.get("/projects/").then((res) => res.data.results ?? res.data);
 
-export const getProjects = async () => {
-  const res = await axios.get(BASE_URL);
-  return res.data;
-};
+export const createProject = (payload) =>
+  apiClient.post("/projects/", payload).then((res) => res.data);
 
-export const createProject = async (payload) => {
-  const res = await axios.post(BASE_URL, payload);
-  return res.data;
-};
+// Use PATCH (not PUT) — DRF ModelViewSet does not register a PUT route
+export const updateProject = (id, payload) =>
+  apiClient.patch(`/projects/${id}/`, payload).then((res) => res.data);
 
-export const updateProject = async (id, payload) => {
-  const res = await axios.put(`${BASE_URL}${id}/`, payload);
-  return res.data;
-};
-
-export const deleteProject = async (id) => {
-  await axios.delete(`${BASE_URL}${id}/`);
-};
+export const deleteProject = (id) => apiClient.delete(`/projects/${id}/`);

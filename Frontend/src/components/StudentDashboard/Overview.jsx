@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FileText,
   Award,
@@ -10,26 +10,62 @@ import {
   BarChart3,
   Users,
   Building2,
-  Sun,
-  Moon,
+  AlertCircle,
+  RefreshCw,
 } from "lucide-react";
 import { useTheme } from "../../Utils/context/ThemeContext";
-
-// Add Urbanist font and CSS variables
-const style = document.createElement("style");
-style.textContent = `
-  @import url('https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600;700&display=swap');
-  * {
-    font-family: 'Urbanist', sans-serif;
-  }
-`;
-document.head.appendChild(style);
+import { fetchStudentOverviewStats } from "../../Utils/api/studentOverviewApi";
+import { fetchOfferLetters } from "../../Utils/api/OfferletterApi";
+import { fetchCertifications } from "../../Utils/api/certificationApi";
+import { fetchInternships } from "../../Utils/api/internshipApi";
+import { getProjects } from "../../Utils/api/projectApi";
 
 const Overview = () => {
   const { theme } = useTheme();
   const isDarkTheme = theme === "dark";
 
-  // Light Theme Function
+  const [stats, setStats] = useState(null);
+  const [offers, setOffers] = useState([]);
+  const [certifications, setCertifications] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [internships, setInternships] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [statsData, offerList, certList, projectList, internshipList] =
+        await Promise.all([
+          fetchStudentOverviewStats(),
+          fetchOfferLetters(),
+          fetchCertifications(),
+          getProjects(),
+          fetchInternships(),
+        ]);
+      setStats(statsData);
+      setOffers(offerList || []);
+      setCertifications(certList || []);
+      setProjects(projectList || []);
+      setInternships(internshipList || []);
+    } catch (err) {
+      setError(
+        err.response?.data?.detail ||
+          err.message ||
+          "Could not load your overview."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
+  // ─── theme maps (visual language unchanged) ───────────────────────────────
+
   const getLightTheme = () => ({
     background: "bg-gradient-to-br from-slate-50 to-slate-100",
     cardBg: "bg-white",
@@ -79,9 +115,9 @@ const Overview = () => {
     activeBadgeText: "text-green-600",
     activeBadgeBorder: "border-green-200",
     dividerBorder: "border-slate-200",
+    skeletonBlock: "bg-slate-200 animate-pulse",
   });
 
-  // Dark Theme Function
   const getDarkTheme = () => ({
     background: "bg-gradient-to-br from-slate-950 to-slate-900",
     cardBg: "bg-slate-900",
@@ -131,122 +167,12 @@ const Overview = () => {
     activeBadgeText: "text-green-400",
     activeBadgeBorder: "border-green-900/20",
     dividerBorder: "border-slate-700",
+    skeletonBlock: "bg-slate-700 animate-pulse",
   });
 
   const themeStyles = isDarkTheme ? getDarkTheme() : getLightTheme();
 
-  const [offers] = useState([
-    {
-      id: 1,
-      companyName: "Tech Corp",
-      packageValue: "12",
-      companyType: "Product",
-      status: "offer",
-      offerLetterFile: "offer.pdf",
-      createdAt: new Date("2024-10-15"),
-    },
-    {
-      id: 2,
-      companyName: "Innovation Labs",
-      packageValue: "15",
-      companyType: "Startup",
-      status: "final",
-      offerLetterFile: "offer2.pdf",
-      joiningLetterFile: "joining.pdf",
-      createdAt: new Date("2024-11-01"),
-    },
-    {
-      id: 3,
-      companyName: "Digital Solutions",
-      packageValue: "10",
-      companyType: "Service",
-      status: "offer",
-      offerLetterFile: "offer3.pdf",
-      createdAt: new Date("2024-09-20"),
-    },
-  ]);
-
-  const [certifications] = useState([
-    {
-      id: 1,
-      certificationName: "React Advanced Patterns",
-      platform: "Coursera",
-      duration: "8",
-      certificate: "cert1.pdf",
-    },
-    {
-      id: 2,
-      certificationName: "AWS Solutions Architect",
-      platform: "Udemy",
-      duration: "12",
-      certificate: "cert2.pdf",
-    },
-    {
-      id: 3,
-      certificationName: "Data Structures & Algorithms",
-      platform: "edX",
-      duration: "10",
-      certificate: "cert3.pdf",
-    },
-    {
-      id: 4,
-      certificationName: "Machine Learning Specialization",
-      platform: "Coursera",
-      duration: "16",
-      certificate: "cert4.pdf",
-    },
-  ]);
-
-  const [projects] = useState([
-    {
-      id: 1,
-      projectTitle: "E-Commerce Platform",
-      technologies: "React, Node.js, MongoDB, Redis",
-      groupMembers: "4",
-      description: "Full-stack e-commerce application with real-time inventory",
-    },
-    {
-      id: 2,
-      projectTitle: "AI Chatbot",
-      technologies: "Python, TensorFlow, Flask",
-      groupMembers: "2",
-      description: "NLP-based customer service chatbot",
-    },
-    {
-      id: 3,
-      projectTitle: "Task Management System",
-      technologies: "Vue.js, Django, PostgreSQL",
-      groupMembers: "3",
-      description: "Collaborative project management tool",
-    },
-  ]);
-
-  const [internships] = useState([
-    {
-      id: 1,
-      companyName: "Google",
-      stipend: "50000",
-      startDate: "2024-06-01",
-      endDate: "2024-08-31",
-      offerLetter: "google.pdf",
-    },
-    {
-      id: 2,
-      companyName: "Microsoft",
-      stipend: "45000",
-      startDate: "2024-09-01",
-      endDate: "2024-11-30",
-      offerLetter: "microsoft.pdf",
-    },
-    {
-      id: 3,
-      companyName: "Amazon",
-      stipend: "55000",
-      startDate: "2024-03-01",
-      endDate: "2024-05-31",
-      offerLetter: "amazon.pdf",
-    },
-  ]);
+  // ─── derived datasets (all real API payloads) ─────────────────────────────
 
   const overallStats = useMemo(() => {
     const totalOffers = offers.length;
@@ -255,31 +181,33 @@ const Overview = () => {
     const totalProjects = projects.length;
     const totalInternships = internships.length;
     const avgPackage =
-      offers.length > 0
-        ? offers.reduce(
-            (sum, offer) => sum + parseFloat(offer.packageValue),
-            0
-          ) / offers.length
+      stats && stats.offer_letters > 0
+        ? stats.average_package_lpa
         : 0;
     const highestPackage =
-      offers.length > 0
-        ? Math.max(...offers.map((o) => parseFloat(o.packageValue)))
+      stats && stats.offer_letters > 0
+        ? stats.highest_package_lpa
         : 0;
     const totalLearningWeeks = certifications.reduce(
-      (sum, cert) => sum + parseFloat(cert.duration),
+      (sum, cert) => sum + Number(cert.duration || 0),
       0
     );
     const uniqueTechs = new Set(
-      projects.flatMap((p) => p.technologies.split(",").map((t) => t.trim()))
+      projects.flatMap((p) =>
+        String(p.technologies || "")
+          .split(",")
+          .map((t) => t.trim())
+          .filter(Boolean)
+      )
     ).size;
     const today = new Date();
     const activeInternships = internships.filter((i) => {
-      const start = new Date(i.startDate);
-      const end = new Date(i.endDate);
+      const start = new Date(i.start_date);
+      const end = new Date(i.end_date);
       return start <= today && end >= today;
     }).length;
     const totalStipend = internships.reduce(
-      (sum, i) => sum + parseFloat(i.stipend),
+      (sum, i) => sum + Number(i.stipend || 0),
       0
     );
     return {
@@ -295,7 +223,91 @@ const Overview = () => {
       uniqueTechs,
       totalStipend,
     };
-  }, [offers, certifications, projects, internships]);
+  }, [offers, certifications, projects, internships, stats]);
+
+  const statCards = [
+    {
+      icon: FileText,
+      label: "Total Offers",
+      value: overallStats.totalOffers,
+      subtitle: `${overallStats.finalOffers} final offer${
+        overallStats.finalOffers !== 1 ? "s" : ""
+      }`,
+      bgColor: themeStyles.statCard1Gradient,
+      borderColor: themeStyles.dividerBorder,
+      iconBg: themeStyles.statIcon1Bg,
+      iconColor: themeStyles.statIcon1Text,
+    },
+    {
+      icon: Award,
+      label: "Certifications",
+      value: overallStats.totalCertifications,
+      subtitle: `${overallStats.totalLearningWeeks} weeks total`,
+      bgColor: themeStyles.statCard2Gradient,
+      borderColor: themeStyles.dividerBorder,
+      iconBg: themeStyles.statIcon2Bg,
+      iconColor: themeStyles.statIcon2Text,
+    },
+    {
+      icon: FolderGit2,
+      label: "Projects",
+      value: overallStats.totalProjects,
+      subtitle: `${overallStats.uniqueTechs} technologies`,
+      bgColor: themeStyles.statCard3Gradient,
+      borderColor: themeStyles.dividerBorder,
+      iconBg: themeStyles.statIcon3Bg,
+      iconColor: themeStyles.statIcon3Text,
+    },
+    {
+      icon: Briefcase,
+      label: "Internships",
+      value: overallStats.totalInternships,
+      subtitle: `${overallStats.activeInternships} active`,
+      bgColor: themeStyles.statCard4Gradient,
+      borderColor: themeStyles.dividerBorder,
+      iconBg: themeStyles.statIcon4Bg,
+      iconColor: themeStyles.statIcon4Text,
+    },
+  ];
+
+  // ─── shared loading renderers ────────────────────────────────────────────
+
+  const StatSkeleton = () => (
+    <div
+      className={`rounded-2xl border ${themeStyles.dividerBorder} p-6 shadow-lg bg-gradient-to-br ${themeStyles.statCard1Gradient}`}
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex-1 space-y-2">
+          <div className={`h-3 w-24 rounded ${themeStyles.skeletonBlock}`} />
+          <div className={`h-8 w-16 rounded ${themeStyles.skeletonBlock}`} />
+          <div className={`h-3 w-20 rounded ${themeStyles.skeletonBlock}`} />
+        </div>
+        <div className={`h-12 w-12 rounded-full ${themeStyles.skeletonBlock}`} />
+      </div>
+    </div>
+  );
+
+  const ListSkeleton = ({ rows = 3 }) => (
+    <div className="flex flex-col gap-3">
+      {Array.from({ length: rows }).map((_, i) => (
+        <div key={i} className={`h-16 rounded-xl ${themeStyles.skeletonBlock}`} />
+      ))}
+    </div>
+  );
+
+  const SectionCard = ({ icon: Icon, iconText, title, children }) => (
+    <div
+      className={`${themeStyles.sectionHeaderBg} border ${themeStyles.cardBorder} rounded-2xl p-6 ${themeStyles.cardShadow} ${themeStyles.cardHoverShadow} transition-shadow`}
+    >
+      <div className="flex items-center gap-2 mb-6">
+        <Icon size={20} className={iconText} />
+        <h2 className={`text-xl font-semibold ${themeStyles.textPrimary}`}>
+          {title}
+        </h2>
+      </div>
+      {children}
+    </div>
+  );
 
   return (
     <div className={`min-h-screen ${themeStyles.background} p-6`}>
@@ -310,375 +322,378 @@ const Overview = () => {
               Track your offers, projects, certifications, and internships
             </p>
           </div>
+          {!loading && !error && (
+            <button
+              onClick={loadData}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl border ${themeStyles.cardBorder} ${themeStyles.cardBg} ${themeStyles.headerHover} ${themeStyles.textSecondary} text-sm font-medium transition-colors`}
+            >
+              <RefreshCw className="h-4 w-4" />
+              Refresh
+            </button>
+          )}
         </div>
+
+        {/* Error state */}
+        {error && (
+          <div
+            className={`${themeStyles.cardBg} border ${themeStyles.cardBorder} rounded-2xl p-6 mb-10 flex flex-col sm:flex-row items-start sm:items-center gap-4 ${themeStyles.cardShadow}`}
+          >
+            <AlertCircle className="h-6 w-6 text-red-500 shrink-0" />
+            <div className="flex-1">
+              <p className={`font-semibold ${themeStyles.textPrimary}`}>
+                Could not load your overview
+              </p>
+              <p className={`text-sm ${themeStyles.textSecondary} mt-1`}>
+                {error}
+              </p>
+            </div>
+            <button
+              onClick={loadData}
+              className="flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Retry
+            </button>
+          </div>
+        )}
 
         {/* Stats Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
-          {[
-            {
-              icon: FileText,
-              label: "Total Offers",
-              value: overallStats.totalOffers,
-              subtitle: `${overallStats.finalOffers} final offer${
-                overallStats.finalOffers !== 1 ? "s" : ""
-              }`,
-              bgColor: themeStyles.statCard1Gradient,
-              borderColor: themeStyles.dividerBorder,
-              iconBg: themeStyles.statIcon1Bg,
-              iconColor: themeStyles.statIcon1Text,
-            },
-            {
-              icon: Award,
-              label: "Certifications",
-              value: overallStats.totalCertifications,
-              subtitle: `${overallStats.totalLearningWeeks} weeks total`,
-              bgColor: themeStyles.statCard2Gradient,
-              borderColor: themeStyles.dividerBorder,
-              iconBg: themeStyles.statIcon2Bg,
-              iconColor: themeStyles.statIcon2Text,
-            },
-            {
-              icon: FolderGit2,
-              label: "Projects",
-              value: overallStats.totalProjects,
-              subtitle: `${overallStats.uniqueTechs} technologies`,
-              bgColor: themeStyles.statCard3Gradient,
-              borderColor: themeStyles.dividerBorder,
-              iconBg: themeStyles.statIcon3Bg,
-              iconColor: themeStyles.statIcon3Text,
-            },
-            {
-              icon: Briefcase,
-              label: "Internships",
-              value: overallStats.totalInternships,
-              subtitle: `${overallStats.activeInternships} active`,
-              bgColor: themeStyles.statCard4Gradient,
-              borderColor: themeStyles.dividerBorder,
-              iconBg: themeStyles.statIcon4Bg,
-              iconColor: themeStyles.statIcon4Text,
-            },
-          ].map((stat, idx) => (
-            <div
-              key={idx}
-              className={`rounded-2xl border ${stat.borderColor} p-6 shadow-lg hover:shadow-xl transition-all duration-300 backdrop-blur-sm bg-gradient-to-br ${stat.bgColor}`}
-            >
-              <div className="flex items-center justify-between">
-                <div>
-                  <p
-                    className={`text-sm font-medium ${themeStyles.textSecondary}`}
-                  >
-                    {stat.label}
-                  </p>
-                  <h3
-                    className={`text-3xl font-bold ${themeStyles.textPrimary} mt-2`}
-                  >
-                    {stat.value}
-                  </h3>
-                  <p className={`text-sm ${themeStyles.textTertiary} mt-1`}>
-                    {stat.subtitle}
-                  </p>
-                </div>
-                <div
-                  className={`h-12 w-12 ${stat.iconBg} rounded-full flex items-center justify-center flex-shrink-0`}
-                >
-                  <stat.icon className={`h-6 w-6 ${stat.iconColor}`} />
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Main Content */}
-        <div className="grid grid-cols-1 gap-6">
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Offers */}
-            <div
-              className={`${themeStyles.sectionHeaderBg} border ${themeStyles.cardBorder} rounded-2xl p-6 ${themeStyles.cardShadow} ${themeStyles.cardHoverShadow} transition-shadow`}
-            >
-              <div className="flex items-center gap-2 mb-6">
-                <Building2 size={20} className={themeStyles.statIcon1Text} />
-                <h2
-                  className={`text-xl font-semibold ${themeStyles.textPrimary}`}
-                >
-                  Job Offers
-                </h2>
-              </div>
-              <div className="flex flex-col gap-3">
-                {offers.map((offer) => (
-                  <div
-                    key={offer.id}
-                    className={`flex items-center justify-between p-5 ${themeStyles.offerCardBg} rounded-xl border ${themeStyles.offerCardBorder} hover:shadow-md ${themeStyles.offerCardHover} transition-all`}
-                  >
-                    <div className="flex items-center gap-4">
-                      <div
-                        className={`h-12 w-12 ${themeStyles.offerIconBg} rounded-lg flex items-center justify-center flex-shrink-0`}
-                      >
-                        <Building2
-                          size={24}
-                          className={themeStyles.offerIconColor}
-                        />
-                      </div>
-                      <div>
-                        <h3
-                          className={`font-semibold ${themeStyles.textPrimary} text-base`}
-                        >
-                          {offer.companyName}
-                        </h3>
-                        <p className={`text-sm ${themeStyles.textSecondary}`}>
-                          {offer.companyType}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                      <p
-                        className={`font-bold ${themeStyles.textPrimary} text-lg mb-1`}
-                      >
-                        ₹{offer.packageValue} LPA
-                      </p>
-                      <span
-                        className={`px-3 py-1 text-xs font-medium rounded-full ${
-                          offer.status === "final"
-                            ? themeStyles.statusFinalBg
-                            : themeStyles.statusPendingBg
-                        } text-white`}
-                      >
-                        {offer.status === "final" ? "✓ Final Offer" : "Pending"}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Summary Stats */}
-            <div
-              className={`${themeStyles.sectionHeaderBg} border ${themeStyles.cardBorder} rounded-2xl p-6 ${themeStyles.cardShadow} ${themeStyles.cardHoverShadow} transition-shadow`}
-            >
-              <div className="flex items-center gap-2 mb-6">
-                <BarChart3 size={20} className={themeStyles.statIcon1Text} />
-                <h2
-                  className={`text-xl font-semibold ${themeStyles.textPrimary}`}
-                >
-                  Summary
-                </h2>
-              </div>
-              <div>
-                {[
-                  {
-                    label: "Highest Package",
-                    value: `₹${overallStats.highestPackage} LPA`,
-                  },
-                  {
-                    label: "Average Package",
-                    value: `₹${overallStats.avgPackage.toFixed(1)} LPA`,
-                  },
-                  {
-                    label: "Total Stipend",
-                    value: `₹${overallStats.totalStipend.toLocaleString()}`,
-                  },
-                  {
-                    label: "Placement Rate",
-                    value: `${(
-                      (overallStats.finalOffers /
-                        Math.max(overallStats.totalOffers, 1)) *
-                      100
-                    ).toFixed(0)}%`,
-                    icon: TrendingUp,
-                  },
-                ].map((item, idx) => (
+        {!error && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+            {loading
+              ? Array.from({ length: 4 }).map((_, i) => <StatSkeleton key={i} />)
+              : statCards.map((stat, idx) => (
                   <div
                     key={idx}
-                    className={`flex items-center justify-between py-4 ${
-                      idx < 3 ? `border-b ${themeStyles.summaryDivider}` : ""
-                    }`}
+                    className={`rounded-2xl border ${stat.borderColor} p-6 shadow-lg hover:shadow-xl transition-all duration-300 backdrop-blur-sm bg-gradient-to-br ${stat.bgColor}`}
                   >
-                    <span
-                      className={`text-sm font-medium ${themeStyles.textSecondary}`}
-                    >
-                      {item.label}
-                    </span>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`font-bold ${themeStyles.textPrimary} text-lg`}
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p
+                          className={`text-sm font-medium ${themeStyles.textSecondary}`}
+                        >
+                          {stat.label}
+                        </p>
+                        <h3
+                          className={`text-3xl font-bold ${themeStyles.textPrimary} mt-2`}
+                        >
+                          {stat.value}
+                        </h3>
+                        <p className={`text-sm ${themeStyles.textTertiary} mt-1`}>
+                          {stat.subtitle}
+                        </p>
+                      </div>
+                      <div
+                        className={`h-12 w-12 ${stat.iconBg} rounded-full flex items-center justify-center flex-shrink-0`}
                       >
-                        {item.value}
-                      </span>
-                      {item.icon && (
-                        <item.icon
-                          size={16}
-                          className={themeStyles.statIcon2Text}
-                        />
-                      )}
+                        <stat.icon className={`h-6 w-6 ${stat.iconColor}`} />
+                      </div>
                     </div>
                   </div>
                 ))}
-              </div>
-            </div>
           </div>
+        )}
 
-          {/* Projects */}
-          <div
-            className={`${themeStyles.sectionHeaderBg} border ${themeStyles.cardBorder} rounded-2xl p-6 ${themeStyles.cardShadow} ${themeStyles.cardHoverShadow} transition-shadow`}
-          >
-            <div className="flex items-center gap-2 mb-6">
-              <FolderGit2 size={20} className={themeStyles.statIcon3Text} />
-              <h2
-                className={`text-xl font-semibold ${themeStyles.textPrimary}`}
-              >
-                Projects
-              </h2>
-            </div>
-            <div className="flex flex-col gap-4">
-              {projects.map((project) => (
-                <div
-                  key={project.id}
-                  className={`p-5 ${themeStyles.projectCardBg} rounded-xl border ${themeStyles.projectCardBorder} hover:shadow-md ${themeStyles.projectCardHover} transition-all`}
-                >
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1">
-                      <h3
-                        className={`font-semibold ${themeStyles.textPrimary} text-base mb-2`}
+        {/* Main Content */}
+        {!error && (
+          <div className="grid grid-cols-1 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Offers */}
+              <SectionCard icon={Building2} iconText={themeStyles.statIcon1Text} title="Job Offers">
+                {loading ? (
+                  <ListSkeleton />
+                ) : offers.length === 0 ? (
+                  <p className={`text-sm ${themeStyles.textSecondary}`}>
+                    No offer letters recorded yet. Upload one from the Offer
+                    Letter page.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {offers.map((offer) => (
+                      <div
+                        key={offer.id}
+                        className={`flex items-center justify-between p-5 ${themeStyles.offerCardBg} rounded-xl border ${themeStyles.offerCardBorder} hover:shadow-md ${themeStyles.offerCardHover} transition-all`}
                       >
-                        {project.projectTitle}
-                      </h3>
-                      <p
-                        className={`text-sm ${themeStyles.textSecondary} leading-relaxed`}
-                      >
-                        {project.description}
-                      </p>
-                    </div>
-                    <span
-                      className={`flex items-center gap-1 px-3 py-1 text-xs border ${themeStyles.cardBorder} rounded-full ${themeStyles.textSecondary} ml-3 flex-shrink-0 ${themeStyles.projectIconBg}`}
-                    >
-                      <Users size={12} />
-                      {project.groupMembers}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {project.technologies.split(",").map((tech, idx) => (
-                      <span
-                        key={idx}
-                        className={`px-3 py-1 text-xs font-medium rounded-full ${themeStyles.techBadgeBg} ${themeStyles.techBadgeText}`}
-                      >
-                        {tech.trim()}
-                      </span>
+                        <div className="flex items-center gap-4">
+                          <div
+                            className={`h-12 w-12 ${themeStyles.offerIconBg} rounded-lg flex items-center justify-center flex-shrink-0`}
+                          >
+                            <Building2
+                              size={24}
+                              className={themeStyles.offerIconColor}
+                            />
+                          </div>
+                          <div>
+                            <h3
+                              className={`font-semibold ${themeStyles.textPrimary} text-base`}
+                            >
+                              {offer.company_name}
+                            </h3>
+                            <p className={`text-sm ${themeStyles.textSecondary}`}>
+                              {offer.company_type}
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p
+                            className={`font-bold ${themeStyles.textPrimary} text-lg mb-1`}
+                          >
+                            ₹{offer.package_value} LPA
+                          </p>
+                          <span
+                            className={`px-3 py-1 text-xs font-medium rounded-full ${
+                              offer.status === "final"
+                                ? themeStyles.statusFinalBg
+                                : themeStyles.statusPendingBg
+                            } text-white`}
+                          >
+                            {offer.status === "final" ? "✓ Final Offer" : "Pending"}
+                          </span>
+                        </div>
+                      </div>
                     ))}
                   </div>
-                </div>
-              ))}
-            </div>
-          </div>
+                )}
+              </SectionCard>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* Certifications */}
-            <div
-              className={`${themeStyles.sectionHeaderBg} border ${themeStyles.cardBorder} rounded-2xl p-6 ${themeStyles.cardShadow} ${themeStyles.cardHoverShadow} transition-shadow`}
-            >
-              <div className="flex items-center gap-2 mb-6">
-                <Award size={20} className={themeStyles.statIcon2Text} />
-                <h2
-                  className={`text-xl font-semibold ${themeStyles.textPrimary}`}
-                >
-                  Certifications
-                </h2>
-              </div>
-              <div className="flex flex-col gap-3">
-                {certifications.slice(0, 3).map((cert) => (
-                  <div
-                    key={cert.id}
-                    className={`p-4 ${themeStyles.certCardBg} rounded-xl border ${themeStyles.certCardBorder} hover:shadow-md ${themeStyles.certCardHover} transition-all`}
-                  >
-                    <h4
-                      className={`font-semibold ${themeStyles.textPrimary} text-sm mb-2`}
-                    >
-                      {cert.certificationName}
-                    </h4>
-                    <div className="flex items-center justify-between text-xs">
-                      <span
-                        className={`${themeStyles.textSecondary} font-medium`}
-                      >
-                        {cert.platform}
-                      </span>
+              {/* Summary Stats */}
+              <SectionCard icon={BarChart3} iconText={themeStyles.statIcon1Text} title="Summary">
+                {loading ? (
+                  <ListSkeleton rows={4} />
+                ) : (
+                  <div>
+                    {[
+                      {
+                        label: "Highest Package",
+                        value: highestPackageLabel(overallStats.highestPackage),
+                      },
+                      {
+                        label: "Average Package",
+                        value: `${Number(overallStats.avgPackage || 0).toFixed(1)} LPA`,
+                      },
+                      {
+                        label: "Total Stipend",
+                        value: `₹${overallStats.totalStipend.toLocaleString("en-IN")}`,
+                      },
+                      {
+                        label: "Placement Status",
+                        value: stats?.is_placed
+                          ? "Placed"
+                          : stats?.placements || stats?.internship_selections
+                          ? "Internship selected"
+                          : "Not placed yet",
+                        icon: TrendingUp,
+                      },
+                      {
+                        label: "Drive Applications",
+                        value: String(stats?.applied_drives ?? 0),
+                        subtitle:
+                          stats?.eligible_open_drives != null
+                            ? `${stats.eligible_open_drives} eligible drive${
+                                stats.eligible_open_drives !== 1 ? "s" : ""
+                              } open`
+                            : undefined,
+                      },
+                    ].map((item, idx) => (
                       <div
-                        className={`flex items-center gap-1 ${themeStyles.textSecondary}`}
+                        key={idx}
+                        className={`flex items-center justify-between py-4 ${
+                          idx < 4 ? `border-b ${themeStyles.summaryDivider}` : ""
+                        }`}
                       >
-                        <Clock size={12} />
-                        <span>{cert.duration} weeks</span>
+                        <span
+                          className={`text-sm font-medium ${themeStyles.textSecondary}`}
+                        >
+                          {item.subtitle
+                            ? `${item.label} — ${item.subtitle}`
+                            : item.label}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`font-bold ${themeStyles.textPrimary} text-lg`}
+                          >
+                            {item.value}
+                          </span>
+                          {item.icon && (
+                            <item.icon
+                              size={16}
+                              className={themeStyles.statIcon2Text}
+                            />
+                          )}
+                        </div>
                       </div>
-                    </div>
+                    ))}
                   </div>
-                ))}
-              </div>
+                )}
+              </SectionCard>
             </div>
 
-            {/* Internships */}
-            <div
-              className={`${themeStyles.sectionHeaderBg} border ${themeStyles.cardBorder} rounded-2xl p-6 ${themeStyles.cardShadow} ${themeStyles.cardHoverShadow} transition-shadow`}
-            >
-              <div className="flex items-center gap-2 mb-6">
-                <Briefcase size={20} className={themeStyles.statIcon4Text} />
-                <h2
-                  className={`text-xl font-semibold ${themeStyles.textPrimary}`}
-                >
-                  Internships
-                </h2>
-              </div>
-              <div className="flex flex-col gap-3">
-                {internships.map((intern) => {
-                  const start = new Date(intern.startDate);
-                  const end = new Date(intern.endDate);
-                  const today = new Date();
-                  const isActive = start <= today && end >= today;
-                  return (
+            {/* Projects */}
+            <SectionCard icon={FolderGit2} iconText={themeStyles.statIcon3Text} title="Projects">
+              {loading ? (
+                <ListSkeleton />
+              ) : projects.length === 0 ? (
+                <p className={`text-sm ${themeStyles.textSecondary}`}>
+                  No projects added yet. Add one from the Project Details page.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-4">
+                  {projects.map((project) => (
                     <div
-                      key={intern.id}
-                      className={`p-4 ${themeStyles.internCardBg} rounded-xl border ${themeStyles.internCardBorder} hover:shadow-md ${themeStyles.internCardHover} transition-all`}
+                      key={project.id}
+                      className={`p-5 ${themeStyles.projectCardBg} rounded-xl border ${themeStyles.projectCardBorder} hover:shadow-md ${themeStyles.projectCardHover} transition-all`}
                     >
                       <div className="flex items-start justify-between mb-3">
-                        <h4
-                          className={`font-semibold ${themeStyles.textPrimary} text-sm`}
-                        >
-                          {intern.companyName}
-                        </h4>
-                        {isActive && (
-                          <span
-                            className={`px-2 py-0.5 text-xs ${themeStyles.activeBadgeBg} ${themeStyles.activeBadgeText} border ${themeStyles.activeBadgeBorder} rounded-full`}
+                        <div className="flex-1">
+                          <h3
+                            className={`font-semibold ${themeStyles.textPrimary} text-base mb-2`}
                           >
-                            ● Active
-                          </span>
-                        )}
-                      </div>
-                      <div
-                        className={`flex items-center gap-2 text-xs ${themeStyles.textSecondary} mb-2`}
-                      >
-                        <Calendar size={12} />
-                        <span>
-                          {start.toLocaleDateString("en-US", {
-                            month: "short",
-                            year: "numeric",
-                          })}{" "}
-                          -{" "}
-                          {end.toLocaleDateString("en-US", {
-                            month: "short",
-                            year: "numeric",
-                          })}
+                            {project.project_title}
+                          </h3>
+                          <p
+                            className={`text-sm ${themeStyles.textSecondary} leading-relaxed`}
+                          >
+                            {project.description}
+                          </p>
+                        </div>
+                        <span
+                          className={`flex items-center gap-1 px-3 py-1 text-xs border ${themeStyles.cardBorder} rounded-full ${themeStyles.textSecondary} ml-3 flex-shrink-0 ${themeStyles.projectIconBg}`}
+                        >
+                          <Users size={12} />
+                          {project.group_members}
                         </span>
                       </div>
-                      <p
-                        className={`text-sm font-medium ${themeStyles.textPrimary}`}
-                      >
-                        ₹{parseFloat(intern.stipend).toLocaleString()}/month
-                      </p>
+                      <div className="flex flex-wrap gap-2">
+                        {String(project.technologies || "")
+                          .split(",")
+                          .map((tech, idx) => (
+                            <span
+                              key={idx}
+                              className={`px-3 py-1 text-xs font-medium rounded-full ${themeStyles.techBadgeBg} ${themeStyles.techBadgeText}`}
+                            >
+                              {tech.trim()}
+                            </span>
+                          ))}
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              )}
+            </SectionCard>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Certifications */}
+              <SectionCard icon={Award} iconText={themeStyles.statIcon2Text} title="Certifications">
+                {loading ? (
+                  <ListSkeleton />
+                ) : certifications.length === 0 ? (
+                  <p className={`text-sm ${themeStyles.textSecondary}`}>
+                    No certifications recorded yet.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {certifications.slice(0, 3).map((cert) => (
+                      <div
+                        key={cert.id}
+                        className={`p-4 ${themeStyles.certCardBg} rounded-xl border ${themeStyles.certCardBorder} hover:shadow-md ${themeStyles.certCardHover} transition-all`}
+                      >
+                        <h4
+                          className={`font-semibold ${themeStyles.textPrimary} text-sm mb-2`}
+                        >
+                          {cert.certification_name}
+                        </h4>
+                        <div className="flex items-center justify-between text-xs">
+                          <span
+                            className={`${themeStyles.textSecondary} font-medium`}
+                          >
+                            {cert.platform}
+                          </span>
+                          <div
+                            className={`flex items-center gap-1 ${themeStyles.textSecondary}`}
+                          >
+                            <Clock size={12} />
+                            <span>{cert.duration} weeks</span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </SectionCard>
+
+              {/* Internships */}
+              <SectionCard icon={Briefcase} iconText={themeStyles.statIcon4Text} title="Internships">
+                {loading ? (
+                  <ListSkeleton />
+                ) : internships.length === 0 ? (
+                  <p className={`text-sm ${themeStyles.textSecondary}`}>
+                    No internships recorded yet.
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {internships.map((intern) => {
+                      const start = new Date(intern.start_date);
+                      const end = new Date(intern.end_date);
+                      const today = new Date();
+                      const isActive = start <= today && end >= today;
+                      return (
+                        <div
+                          key={intern.id}
+                          className={`p-4 ${themeStyles.internCardBg} rounded-xl border ${themeStyles.internCardBorder} hover:shadow-md ${themeStyles.internCardHover} transition-all`}
+                        >
+                          <div className="flex items-start justify-between mb-3">
+                            <h4
+                              className={`font-semibold ${themeStyles.textPrimary} text-sm`}
+                            >
+                              {intern.company_name}
+                            </h4>
+                            {isActive && (
+                              <span
+                                className={`px-2 py-0.5 text-xs ${themeStyles.activeBadgeBg} ${themeStyles.activeBadgeText} border ${themeStyles.activeBadgeBorder} rounded-full`}
+                              >
+                                ● Active
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`flex items-center gap-2 text-xs ${themeStyles.textSecondary} mb-2`}
+                          >
+                            <Calendar size={12} />
+                            <span>
+                              {start.toLocaleDateString("en-US", {
+                                month: "short",
+                                year: "numeric",
+                              })}{" "}
+                              -{" "}
+                              {end.toLocaleDateString("en-US", {
+                                month: "short",
+                                year: "numeric",
+                              })}
+                            </span>
+                          </div>
+                          <p
+                            className={`text-sm font-medium ${themeStyles.textPrimary}`}
+                          >
+                            ₹{Number(intern.stipend || 0).toLocaleString(
+                              "en-IN"
+                            )}
+                            /month
+                          </p>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </SectionCard>
             </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
 };
+
+const highestPackageLabel = (lpa) =>
+  lpa ? `₹${Number(lpa).toFixed(1)} LPA` : "—";
 
 export default Overview;

@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { X, Edit2, Upload, User, Loader2, AlertCircle, CheckCircle2 } from "lucide-react";
 import { useTheme } from "../../Utils/context/ThemeContext";
 import { apiClient } from "../../Utils/api/client";
+import { uploadStudentProfileImage } from "../../Utils/api/studentOverviewApi";
 
 const style = document.createElement("style");
 style.textContent = `@import url('https://fonts.googleapis.com/css2?family=Urbanist:wght@300;400;500;600;700&display=swap'); * { font-family: 'Urbanist', sans-serif; }`;
@@ -278,6 +279,13 @@ const Profile = () => {
   const [saveSuccess, setSaveSuccess] = useState(false);
   const [qualificationType, setQualificationType] = useState("hsc");
 
+  // Avatar state — persisted to User.profile_image on the backend
+  const [profileImage, setProfileImage] = useState(null);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageError, setImageError] = useState("");
+  const [imageSuccess, setImageSuccess] = useState(false);
+  const fileInputRef = useRef(null);
+
   const [profileData, setProfileData] = useState({
     personalDetails: {
       firstName: "", middleName: "", lastName: "", gender: "",
@@ -315,12 +323,46 @@ const Profile = () => {
     apiClient.get("/students/complete-profile/")
       .then(({ data }) => {
         setProfileData((prev) => ({ ...prev, ...apiToState(data) }));
+        setProfileImage(data.profile_image || null);
         // detect which higher-secondary type the student has
         const quals = data.qualifications || [];
         if (quals.some((q) => q.qualification_type === "diploma")) setQualificationType("diploma");
       })
       .catch(() => setLoadError("Failed to load your profile. Please refresh."))
       .finally(() => setLoading(false));
+  }, []);
+
+  // ── persist a new avatar ──────────────────────────────────────────────────
+  const handleImageUpload = useCallback(async (file) => {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setImageError("Choose a valid image file.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError("Image must be 5 MB or smaller.");
+      return;
+    }
+    setImageUploading(true);
+    setImageError("");
+    setImageSuccess(false);
+    try {
+      const data = await uploadStudentProfileImage(file);
+      // Prefer the canonical URL returned by the backend; fall back to a
+      // local preview if the storage backend did not echo one.
+      setProfileImage(data.profile_image || URL.createObjectURL(file));
+      setImageSuccess(true);
+      setTimeout(() => setImageSuccess(false), 3000);
+    } catch (err) {
+      setImageError(
+        err.response?.data?.profile_image?.[0] ||
+          err.response?.data?.detail ||
+          "Could not upload the image. Please try again."
+      );
+    } finally {
+      setImageUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   }, []);
 
   // ── save a section ─────────────────────────────────────────────────────────
@@ -565,6 +607,61 @@ const Profile = () => {
         </div>
 
         <div className="space-y-6">
+
+          {/* ── Profile avatar (persisted) ── */}
+          <div className={`${isDark ? "bg-slate-900 border-slate-700 shadow-lg shadow-black/20" : "bg-white border-slate-200 shadow-md"} rounded-xl border transition-all hover:shadow-xl p-6 flex flex-col sm:flex-row items-center sm:items-start gap-6`}>
+            <div className="relative shrink-0">
+              {profileImage ? (
+                <img
+                  src={profileImage}
+                  alt="Profile"
+                  className="w-24 h-24 rounded-full object-cover border-4 border-blue-500/30"
+                />
+              ) : (
+                <div className={`w-24 h-24 rounded-full flex items-center justify-center ${isDark ? "bg-slate-800 text-slate-400" : "bg-slate-100 text-slate-500"}`}>
+                  <User className="w-10 h-10" />
+                </div>
+              )}
+            </div>
+            <div className="flex-1 text-center sm:text-left">
+              <h2 className={`text-xl font-bold ${isDark ? "text-slate-50" : "text-slate-900"}`}>
+                {[pd.firstName, pd.lastName].filter(Boolean).join(" ") || "Your profile"}
+              </h2>
+              <p className={`text-sm mt-1 ${isDark ? "text-slate-400" : "text-slate-600"}`}>
+                {pd.studentEmail || ""}
+              </p>
+              <div className="mt-4 flex flex-col sm:flex-row sm:items-center gap-3">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleImageUpload(e.target.files?.[0])}
+                />
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={imageUploading}
+                  className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium border transition-colors disabled:opacity-60 ${isDark ? "border-slate-600 bg-slate-700 hover:bg-slate-600 text-slate-50" : "border-slate-300 bg-white hover:bg-slate-50 text-slate-900"}`}
+                >
+                  {imageUploading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Uploading…
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-4 h-4" /> Upload profile photo
+                    </>
+                  )}
+                </button>
+                {(imageError || imageSuccess) && (
+                  <span className={`flex items-center gap-1.5 text-sm ${imageError ? "text-red-500" : "text-green-500"}`}>
+                    {imageError ? <AlertCircle className="w-4 h-4" /> : <CheckCircle2 className="w-4 h-4" />}
+                    {imageError || "Photo updated"}
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
 
           {/* ── Personal Details ── */}
           <SectionCard title="Personal Details" onEdit={() => openModal("personalDetails")} isDark={isDark}>

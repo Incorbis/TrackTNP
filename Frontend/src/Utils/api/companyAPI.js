@@ -1,8 +1,6 @@
-import axios from "axios";
 import { apiClient } from "./client";
 
 const client = apiClient;
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
 
 
 // ============================================================
@@ -494,17 +492,23 @@ export const companyFromApi = (company) => {
     date:
       company.date || "",
 
-    month:
-      company.month !== null &&
-      company.month !== undefined
+    // month and year are always derived from date — never independently
+    // stored on the frontend — so they stay consistent on edit/view.
+    month: (() => {
+      const d = company.date ? new Date(company.date) : null;
+      if (d && !Number.isNaN(d.getTime())) return String(d.getMonth() + 1);
+      return company.month !== null && company.month !== undefined
         ? String(company.month)
-        : "",
+        : "";
+    })(),
 
-    year:
-      company.year !== null &&
-      company.year !== undefined
+    year: (() => {
+      const d = company.date ? new Date(company.date) : null;
+      if (d && !Number.isNaN(d.getTime())) return String(d.getFullYear());
+      return company.year !== null && company.year !== undefined
         ? String(company.year)
-        : "",
+        : "";
+    })(),
 
 
     // --------------------------------------------------------
@@ -824,11 +828,6 @@ export const createCompany =
         companyData
       );
 
-    console.log(
-      "CREATE COMPANY PAYLOAD:",
-      payload
-    );
-
     try {
       const { data } =
         await client.post(
@@ -865,11 +864,6 @@ export const updateCompany =
       companyToApi(
         companyData
       );
-
-    console.log(
-      "UPDATE COMPANY PAYLOAD:",
-      payload
-    );
 
     try {
       const { data } =
@@ -1145,11 +1139,13 @@ export const getFeedbackCompanies = async () => {
 };
 
 export default companyApi;
+
+// These were previously raw axios calls with a hardcoded base URL and no
+// auth token — they always failed with 401. They now go through apiClient.
 export const fetchCompanyFiles = (companyId) =>
-  axios
-    .get(`${API_BASE_URL}/company-files/`, { params: { company: companyId } })
+  client
+    .get("/companies/", { params: { company: companyId } })
     .then((res) => res.data);
 
-
 export const fetchCompanyById = (id) =>
-  axios.get(`${API_BASE_URL}/companies/${id}/`).then((res) => res.data);
+  client.get(`/companies/${id}/`).then((res) => res.data);

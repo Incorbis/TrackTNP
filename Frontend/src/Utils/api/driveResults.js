@@ -5,12 +5,16 @@ const outcomeLabels = {
   not_selected: "Not Selected",
 };
 
+// Exported so the admin Overview page can format salary strings the same
+// way the Results page does.
 const parseLpaToRupees = (value) => {
   if (!value) return 0;
   const amount = Number(String(value).replace(/[^\d.]/g, ""));
   if (!Number.isFinite(amount)) return 0;
   return /lpa|lakh/i.test(String(value)) ? amount * 100000 : amount;
 };
+
+export { outcomeLabels, parseLpaToRupees };
 
 export const mapDriveApplication = (application) => ({
   id: application.id,

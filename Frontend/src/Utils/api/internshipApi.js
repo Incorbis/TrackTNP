@@ -1,23 +1,20 @@
-import axios from "axios";
-
-const API_BASE = "http://127.0.0.1:8000/api";
+import { apiClient } from "./client";
 
 export const fetchInternships = () =>
-  axios.get(`${API_BASE}/internships/`).then((res) => res.data);
+  apiClient.get("/internships/").then((res) => res.data.results ?? res.data);
 
 export const createInternship = (formData) =>
-  axios
-    .post(`${API_BASE}/internships/`, formData, {
+  apiClient
+    .post("/internships/", formData, {
       headers: { "Content-Type": "multipart/form-data" },
     })
     .then((res) => res.data);
 
 export const updateInternship = (id, formData) =>
-  axios
-    .patch(`${API_BASE}/internships/${id}/`, formData, {
+  apiClient
+    .patch(`/internships/${id}/`, formData, {
       headers: { "Content-Type": "multipart/form-data" },
     })
     .then((res) => res.data);
 
-export const deleteInternship = (id) =>
-  axios.delete(`${API_BASE}/internships/${id}/`);
+export const deleteInternship = (id) => apiClient.delete(`/internships/${id}/`);
