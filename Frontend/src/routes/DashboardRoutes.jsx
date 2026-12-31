@@ -1,0 +1,157 @@
+/**
+ * Every signed-in route. The dashboards, their paths and their role checks are
+ * unchanged; they live here so the public site can load without them.
+ *
+ * ThemeProvider and index.css belong to the dashboards only. The public site
+ * is light only and has its own styles in src/site.
+ */
+import { Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "../Utils/context/AuthContext";
+import { ThemeProvider } from "../Utils/context/ThemeContext";
+import "../index.css";
+
+import StudentDash from "../Pages/StudentDash/StudentDash";
+import StudentOverview from "../components/StudentDashboard/Overview";
+import CompanyRegistrationfrom from "../components/StudentDashboard/Company";
+import OfferLetters from "../components/StudentDashboard/OfferLetter";
+import CertificationManager from "../components/StudentDashboard/Certification";
+import PlacementFeedbackSystem from "../components/StudentDashboard/Feedback";
+import InternshipManagerfrom from "../components/StudentDashboard/Internship";
+import Profile from "../components/StudentDashboard/Profile";
+import ProjectManager from "../components/StudentDashboard/Project";
+import StudentCalendar from "../components/StudentDashboard/Calender";
+import ResumeBuilder from "../components/StudentDashboard/ResumeBuilder/ResumeBuilder";
+import VolunteerNotifications from "../components/StudentDashboard/Notification";
+
+import AdminDash from "../Pages/AdminDash/AdminDash";
+import Calendar from "../components/AdminDashboard/Calendar";
+import Settings from "../components/AdminDashboard/Settings";
+import StaffDetailsManager from "../components/AdminDashboard/Staff/AddStaff";
+import AddCompany from "../components/AdminDashboard/Company/AddCompany";
+import CompanyDrivesManager from "../components/AdminDashboard/Company/CompanyDrives";
+import DriveOverview from "../components/AdminDashboard/Company/DriveOverview";
+import PlacementResultsManager from "../components/AdminDashboard/Result/Result";
+import Overview from "../components/AdminDashboard/Overview/Overview";
+import StudentDetails from "../components/AdminDashboard/Student/StudentDetails";
+import Addstudent from "../components/AdminDashboard/Student/AddSudent";
+import NotificationAdmin from "../components/AdminDashboard/Notification/Notification";
+import VolunteerManager from "../components/AdminDashboard/Volunteer/VolunteerDetails";
+
+import CollegeCoordinatorDash from "../Pages/CollegeCoordinatordash/CollegeCoordinatorDash";
+import CoordinatorOverview from "../components/CollegeCoordinator/Overview/Overview";
+import StudentListVolunteer from "../components/CollegeCoordinator/Students/StudentListVolunteer";
+import ResultsPageVolunteer from "../components/CollegeCoordinator/Results/ResultsPageVolunteer";
+import CoordinatorNotifications from "../components/CollegeCoordinator/Notification/Notification";
+import CoordinatorCalendar from "../components/CollegeCoordinator/Calendar/Calendar";
+import SettingsPage from "../components/CollegeCoordinator/Setting/Setting";
+import CoordinatorCompany from "../components/CollegeCoordinator/Company/Company";
+
+import FirstLogin from "../Pages/FirstTimeLogin";
+
+import DepartmentDashboard from "../Pages/DeptCoordinatorDash/DeptCoordinatordash";
+import DepartmentCalendar from "../components/DeptcoordinatorDash/Calendar/Calendar";
+import DepartmentSettings from "../components/DeptcoordinatorDash/Settings/Setting";
+import DepartmentResult from "../components/DeptcoordinatorDash/Results/Results";
+import DepartmentNotification from "../components/DeptcoordinatorDash/Notification/Notification";
+import DepartmentOverview from "../components/DeptcoordinatorDash/Overview/Overview";
+import DepartmentStudentDetails from "../components/DeptcoordinatorDash/Student/StudentDetails";
+import DepartmentOfferLetter from "../components/DeptcoordinatorDash/Offer Letter/OfferLetter";
+import DepartmentCompany from "../components/DeptcoordinatorDash/Company/Company";
+
+import VolunteerDashboard from "../Pages/VounteerDash/VolunteerDash";
+import VolunteerCalendar from "../components/VolunteerDashboard/Callendar/Calendar";
+import VolunteerSetting from "../components/VolunteerDashboard/Setting/Setting";
+import Notification from "../components/VolunteerDashboard/Notification/Notification";
+import HistoryPageVolunteer from "../components/VolunteerDashboard/History/History";
+import VolunteerCompany from "../components/VolunteerDashboard/Company/Company";
+import VolunteerOverview from "../components/VolunteerDashboard/Overview/Overview";
+
+function ProtectedRoute({ allowedRoles, children }) {
+  const { user } = useAuth();
+  if (!user) return <Navigate to="/login" replace />;
+  if (allowedRoles && !allowedRoles.includes(user.role)) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
+
+export default function DashboardRoutes() {
+  return (
+    <ThemeProvider>
+      <Routes>
+        <Route path="/firstlogin" element={<ProtectedRoute allowedRoles={["student"]}><FirstLogin /></ProtectedRoute>} />
+
+        <Route path="/volunteerdashboard" element={<ProtectedRoute allowedRoles={["volunteer"]}><VolunteerDashboard /></ProtectedRoute>}>
+          <Route path="" element={<VolunteerOverview />} />
+          <Route path="settings" element={<VolunteerSetting />} />
+          <Route path="history" element={<HistoryPageVolunteer />} />
+          <Route path="company" element={<VolunteerCompany />} />
+          <Route path="calender" element={<VolunteerCalendar />} />
+          <Route path="notification" element={<Notification />} />
+        </Route>
+
+        <Route path="/admindashboard" element={<ProtectedRoute allowedRoles={["admin"]}><AdminDash /></ProtectedRoute>}>
+          <Route path="" element={<Overview />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="calender" element={<Calendar />} />
+          <Route path="staff" element={<StaffDetailsManager />} />
+          <Route path="volunteerdetails" element={<VolunteerManager />} />
+          <Route path="company/add" element={<AddCompany />} />
+          <Route path="company/drive" element={<CompanyDrivesManager />} />
+          <Route path="company/drive/overview" element={<DriveOverview />} />
+          <Route path="results" element={<PlacementResultsManager />} />
+          <Route path="student/details" element={<StudentDetails />} />
+          <Route path="student/add" element={<Addstudent />} />
+          <Route path="notifications" element={<NotificationAdmin />} />
+        </Route>
+
+        <Route
+          path="/collegecoordinatordashboard"
+          element={<ProtectedRoute allowedRoles={["college_coordinator"]}><CollegeCoordinatorDash /></ProtectedRoute>}
+        >
+          <Route path="" element={<CoordinatorOverview />} />
+
+          <Route path="studentdetails" element={<StudentListVolunteer />} />
+          <Route path="results" element={<ResultsPageVolunteer />} />
+          <Route path="company" element={<CoordinatorCompany />} />
+          <Route path="notifications" element={<CoordinatorNotifications />} />
+          <Route path="calender" element={<CoordinatorCalendar />} />
+          <Route path="settings" element={<SettingsPage />} />
+        </Route>
+
+        <Route
+          path="/departmentcoordinatordashboard"
+          element={<ProtectedRoute allowedRoles={["department_coordinator"]}><DepartmentDashboard /></ProtectedRoute>}
+        >
+          <Route path="" element={<DepartmentOverview />} />
+          <Route path="company" element={<DepartmentCompany />} />
+          <Route path="calender" element={<DepartmentCalendar />} />
+          <Route path="settings" element={<DepartmentSettings />} />
+          <Route path="results" element={<DepartmentResult />} />
+          <Route path="offerletters" element={<DepartmentOfferLetter />} />
+          <Route path="studentdetails" element={<DepartmentStudentDetails />} />
+          <Route path="notifications" element={<DepartmentNotification />} />
+        </Route>
+
+        <Route path="/studentdashboard" element={<ProtectedRoute allowedRoles={["student"]}><StudentDash /></ProtectedRoute>}>
+          <Route path="" element={<StudentOverview />} />
+
+          <Route
+            path="companyregistration"
+            element={<CompanyRegistrationfrom />}
+          />
+          <Route path="offerletter" element={<OfferLetters />} />
+          <Route path="internshipdetails" element={<InternshipManagerfrom />} />
+          <Route path="certificationdetails" element={<CertificationManager />} />
+          <Route path="feedback" element={<PlacementFeedbackSystem />} />
+          <Route path="projectdetails" element={<ProjectManager />} />
+          <Route path="profilesettings" element={<Profile />} />
+          <Route path="calender" element={<StudentCalendar />} />
+          <Route path="resume" element={<ResumeBuilder />} />
+          <Route path="notifications" element={<VolunteerNotifications />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </ThemeProvider>
+  );
+}

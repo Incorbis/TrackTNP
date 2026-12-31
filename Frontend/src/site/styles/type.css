@@ -1,0 +1,25 @@
+/*
+ * Who speaks in which voice. Families, sizes, weights and tracking live in tokens.css.
+ *   display  Space Grotesk             headlines, section titles, editorial statements
+ *   body     Inter (set on .site)      reading text, navigation, buttons, forms
+ *   accent   Sofia Sans Semi Condensed labels, metadata, figures; the lettering of station signs
+ */
+.site :is(h1, h2, h3, h4),
+.site :is(.mega, .display, .title, .logo, .manifesto__text, .about-name__big, .lab__verdict),
+.site :is(.explorer__tabs button, .menu__list a, .acc__btn, .ready dt, .letter legend, .pass__body strong, .phone__in > b, .screen__title, .foot__mark text),
+.site :is(.rolemap__detail .sub, .incorbis .sub, .inst-day__notes > p) { font-family: var(--font-display); }
+
+.site :is(.note, .chip, .role, .stops, .ui__meta, .cal__grid, .sem, .screen small, .screen aside span),
+.site :is(.untangle figcaption, .res-guide__foot, .foot__base, .roster th, .funnel small, .contact__side dt, .pass dt, .pass__head, .gantt__bar),
+.site :is(.ascent, .campus, .layers, .netmap) text { font-family: var(--font-accent); }
+
+/* Small headings that label a list rather than open a section */
+.site :is(.foot h2, .explorer h2) { font-family: var(--font-accent); font-weight: var(--w-strong); letter-spacing: 0.01em; }
+
+/* Figures */
+.site :is(.totals strong, .season strong, .screen__stats strong, .funnel strong, .slider output, .pass dd) {
+  font-family: var(--font-accent); font-weight: var(--w-figure); letter-spacing: -0.01em; font-variant-numeric: tabular-nums;
+}
+
+/* Statements read as prose set large, so they carry less weight than a headline */
+.site .manifesto__text { font-weight: var(--w-medium); }

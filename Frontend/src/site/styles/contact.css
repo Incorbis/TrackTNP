@@ -1,0 +1,25 @@
+.site .contact { background: radial-gradient(55% 60% at 100% 100%, #ffe3ad 0%, rgba(255, 227, 173, 0) 70%), linear-gradient(180deg, var(--sky), var(--mist)); }
+.site .contact__grid { display: grid; gap: 3rem; }
+.site .contact__side dl { margin: 2.5rem 0 1.75rem; border-top: 2px solid var(--ink); }
+.site .contact__side dl > div { display: grid; grid-template-columns: 6rem 1fr; padding: 0.9rem 0; border-bottom: 1px solid var(--sky-2); }
+.site .contact__side dt { color: var(--muted); }
+.site .contact__side dd { margin: 0; font-weight: var(--w-strong); overflow-wrap: anywhere; }
+.site .contact__side dd a:hover { color: var(--blue-deep); text-decoration: underline; text-underline-offset: 4px; }
+.site .letter { position: relative; padding: clamp(1.4rem, 3.5vw, 3rem); border-radius: var(--r-l); background: var(--white); box-shadow: var(--lift-3); }
+.site .letter__stamp { position: absolute; right: 1.5rem; top: 1.5rem; width: 5rem; transform: rotate(6deg); }
+.site .letter form { display: grid; gap: 1.35rem; }
+.site .letter legend { padding: 0; font-weight: var(--w-display); font-size: 1.35rem; letter-spacing: var(--track-title); max-width: calc(100% - 5.5rem); }
+.site .letter__topics { display: grid; justify-items: start; gap: 0.5rem; margin-top: 1rem; }
+.site .letter__topics label { position: relative; cursor: pointer; }
+.site .letter__topics input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+.site .letter__topics span { display: flex; align-items: center; min-height: 2.75rem; padding: 0.35rem 1.1rem; border-radius: 99px; box-shadow: inset 0 0 0 1.5px var(--line); font-weight: var(--w-strong); line-height: 1.2; }
+.site .letter__topics input:checked + span { background: var(--blue-deep); color: var(--white); box-shadow: none; }
+.site .letter__topics input:focus-visible + span { outline: 3px solid var(--blue); outline-offset: 3px; }
+.site .letter__two { display: grid; gap: 1.35rem; }
+.site .letter__draft { display: grid; gap: 1.25rem; }
+.site .letter__draft h2 { max-width: calc(100% - 5.5rem); }
+.site .letter pre { margin: 0; padding: 1.25rem; border-radius: var(--r-m); background: var(--mist); font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (min-width: 640px) { .site .letter__two { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1024px) { .site .contact__grid { grid-template-columns: 1fr 1.05fr; gap: 5rem; align-items: start; } }
+
+@media (max-width: 560px) { .site [class*="stamp"] { display: none; } }
