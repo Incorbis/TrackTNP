@@ -16,6 +16,7 @@ from api.views import (
     DriveRoundViewSet,
 )
 from api.views.auth_views import LoginView, LogoutView
+from api.views.account_views import AccountSettingsView, AccountPasswordChangeView
 from rest_framework_simplejwt.views import TokenRefreshView
 from api.views.volunteer_views import (
     VolunteerAttendanceView,
@@ -107,6 +108,8 @@ urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="auth-login"),
     path("auth/refresh/", TokenRefreshView.as_view(), name="auth-refresh"),
     path("auth/logout/", LogoutView.as_view(), name="auth-logout"),
+    path("account/settings/", AccountSettingsView.as_view(), name="account-settings"),
+    path("account/change-password/", AccountPasswordChangeView.as_view(), name="account-change-password"),
     path("volunteer/me/", VolunteerSelfView.as_view(), name="volunteer-self"),
     path(
         "volunteer/applications/<int:application_id>/attendance/",

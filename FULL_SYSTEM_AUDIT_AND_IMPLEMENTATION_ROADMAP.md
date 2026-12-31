@@ -25,27 +25,27 @@
 
 ### Technology Stack
 
-| Layer | Technology |
-|---|---|
-| Frontend framework | React 18 (Vite) |
-| Frontend routing | React Router DOM v7 |
-| Frontend HTTP client | Axios (via `apiClient` wrapper) |
-| Frontend styling | Tailwind CSS v4, shadcn/ui (Radix primitives) |
-| Frontend icons | Lucide React, Heroicons |
-| Frontend state | Local `useState`/`useEffect` per component (no global state manager) |
-| Frontend context | `ThemeContext` (dark/light only) — no auth/user context |
-| PDF/export | jsPDF, html2canvas |
-| Resume builder | Custom multi-template React component (no library backend) |
-| Excel import | read-excel-file (browser) |
-| Backend framework | Django 6.1 |
-| Backend API style | Django REST Framework 3.18 (ViewSets + Routers) |
-| Authentication | SimpleJWT (JWT access + refresh tokens, blacklist on logout) |
-| Authorization | Custom DRF permission classes |
-| Database | PostgreSQL (production), SQLite (dev fallback via env var) |
-| ORM | Django ORM |
-| File storage | Cloudinary (via django-cloudinary-storage) |
-| Environment config | python-dotenv |
-| CORS | django-cors-headers |
+| Layer                | Technology                                                           |
+| -------------------- | -------------------------------------------------------------------- |
+| Frontend framework   | React 18 (Vite)                                                      |
+| Frontend routing     | React Router DOM v7                                                  |
+| Frontend HTTP client | Axios (via `apiClient` wrapper)                                      |
+| Frontend styling     | Tailwind CSS v4, shadcn/ui (Radix primitives)                        |
+| Frontend icons       | Lucide React, Heroicons                                              |
+| Frontend state       | Local `useState`/`useEffect` per component (no global state manager) |
+| Frontend context     | `ThemeContext` (dark/light only) — no auth/user context              |
+| PDF/export           | jsPDF, html2canvas                                                   |
+| Resume builder       | Custom multi-template React component (no library backend)           |
+| Excel import         | read-excel-file (browser)                                            |
+| Backend framework    | Django 6.1                                                           |
+| Backend API style    | Django REST Framework 3.18 (ViewSets + Routers)                      |
+| Authentication       | SimpleJWT (JWT access + refresh tokens, blacklist on logout)         |
+| Authorization        | Custom DRF permission classes                                        |
+| Database             | PostgreSQL (production), SQLite (dev fallback via env var)           |
+| ORM                  | Django ORM                                                           |
+| File storage         | Cloudinary (via django-cloudinary-storage)                           |
+| Environment config   | python-dotenv                                                        |
+| CORS                 | django-cors-headers                                                  |
 
 ### Frontend Architecture
 
@@ -145,24 +145,25 @@ Backend/
 **Intended User Role:** `admin`  
 **Route Base:** `/admindashboard`
 
-| Sub-Route | Component | Purpose |
-|---|---|---|
-| `` (index) | `Overview.jsx` | Placement statistics overview |
-| `settings` | `Settings.jsx` | Admin profile/system settings |
-| `calender` | `Calendar.jsx` | Event calendar |
-| `staff` | `AddStaff.jsx` | Staff CRUD manager |
-| `volunteerdetails` | `VolunteerDetails.jsx` | Volunteer CRUD manager |
-| `company/add` | `AddCompany.jsx` | Company drive CRUD |
-| `company/drive` | `CompanyDrives.jsx` | Company drive list |
-| `company/drive/overview` | `DriveOverview.jsx` | Per-drive detailed view |
-| `results` | `Result.jsx` | Drive application results + round recording |
-| `student/details` | `StudentDetails.jsx` | Student search + detail view |
-| `student/add` | `AddSudent.jsx` | Student CRUD + bulk import |
-| `notifications` | `Notification.jsx` | Notification broadcast manager |
+| Sub-Route                | Component              | Purpose                                     |
+| ------------------------ | ---------------------- | ------------------------------------------- |
+| `` (index)               | `Overview.jsx`         | Placement statistics overview               |
+| `settings`               | `Settings.jsx`         | Admin profile/system settings               |
+| `calender`               | `Calendar.jsx`         | Event calendar                              |
+| `staff`                  | `AddStaff.jsx`         | Staff CRUD manager                          |
+| `volunteerdetails`       | `VolunteerDetails.jsx` | Volunteer CRUD manager                      |
+| `company/add`            | `AddCompany.jsx`       | Company drive CRUD                          |
+| `company/drive`          | `CompanyDrives.jsx`    | Company drive list                          |
+| `company/drive/overview` | `DriveOverview.jsx`    | Per-drive detailed view                     |
+| `results`                | `Result.jsx`           | Drive application results + round recording |
+| `student/details`        | `StudentDetails.jsx`   | Student search + detail view                |
+| `student/add`            | `AddSudent.jsx`        | Student CRUD + bulk import                  |
+| `notifications`          | `Notification.jsx`     | Notification broadcast manager              |
 
 **Navigation:** Sidebar with collapsible submenus. Company and Students have child dropdowns.
 
 **Backend Connected Endpoints:**
+
 - Staff: `GET/POST/PATCH/DELETE /api/staff/`
 - Volunteers: `GET/POST/PATCH/DELETE /api/volunteers/`
 - Companies: `GET/POST/PATCH/DELETE /api/companies/`, `/dashboard-stats/`, `/upload-file/`, `/delete-file/`
@@ -174,6 +175,7 @@ Backend/
 - Colleges/Departments: `GET /api/colleges/`, `GET /api/departments/`
 
 **Missing Backend Connections:**
+
 - Settings page: no backend (pure UI)
 - Drive Overview: fully hardcoded data
 - Company Drives list: fully hardcoded data
@@ -182,6 +184,7 @@ Backend/
 - Staff permissions page: partially implemented (permissions.jsx exists but content unclear)
 
 **Admin Responsibilities:**
+
 - Create/manage colleges and departments (READ-only on frontend — no CREATE/UPDATE UI)
 - Create/manage staff and volunteers
 - Create company drives and record results
@@ -195,21 +198,23 @@ Backend/
 **Intended User Role:** `college_coordinator`  
 **Route Base:** `/collegecoordinatordashboard`
 
-| Sub-Route | Component | Purpose |
-|---|---|---|
-| `` (index) | `CoordinatorOverview` | Overview |
-| `studentdetails` | `StudentListVolunteer` | View students |
-| `results` | `ResultsPageVolunteer` | View drive results |
-| `company` | `CoordinatorCompany` | View company drives |
-| `notifications` | `CoordinatorNotifications` | View notifications |
-| `calender` | `CoordinatorCalendar` | View calendar |
-| `settings` | `SettingsPage` | Profile settings |
+| Sub-Route        | Component                  | Purpose             |
+| ---------------- | -------------------------- | ------------------- |
+| `` (index)       | `CoordinatorOverview`      | Overview            |
+| `studentdetails` | `StudentListVolunteer`     | View students       |
+| `results`        | `ResultsPageVolunteer`     | View drive results  |
+| `company`        | `CoordinatorCompany`       | View company drives |
+| `notifications`  | `CoordinatorNotifications` | View notifications  |
+| `calender`       | `CoordinatorCalendar`      | View calendar       |
+| `settings`       | `SettingsPage`             | Profile settings    |
 
 **Backend Connected Endpoints:**
+
 - Results: `GET /api/drive-applications/`, uses `companyApi.fetchDriveApplications()`
 - Notifications: `GET /api/notifications/`
 
 **Fully Hardcoded (No API):**
+
 - Overview: entire dashboard (companies, students, placements hardcoded)
 - Student Details: hardcoded `STUDENTS_DATA` array
 - Company: hardcoded company list
@@ -217,6 +222,7 @@ Backend/
 - Settings: pure UI form
 
 **CC Responsibilities:**
+
 - View students at their college
 - View drive results for their college
 - View company drives and calendar
@@ -231,21 +237,23 @@ Backend/
 **Intended User Role:** `department_coordinator`  
 **Route Base:** `/departmentcoordinatordashboard`
 
-| Sub-Route | Component | Purpose |
-|---|---|---|
-| `` (index) | `DepartmentOverview` | Overview |
-| `company` | `DepartmentCompany` | View company drives |
-| `calender` | `DepartmentCalendar` | View calendar |
-| `settings` | `DepartmentSettings` | Profile settings |
-| `results` | `DepartmentResult` | View drive results |
-| `offerletters` | `DepartmentOfferLetter` | View student offer letters |
-| `studentdetails` | `DepartmentStudentDetails` | View students |
-| `notifications` | `DepartmentNotification` | View notifications |
+| Sub-Route        | Component                  | Purpose                    |
+| ---------------- | -------------------------- | -------------------------- |
+| `` (index)       | `DepartmentOverview`       | Overview                   |
+| `company`        | `DepartmentCompany`        | View company drives        |
+| `calender`       | `DepartmentCalendar`       | View calendar              |
+| `settings`       | `DepartmentSettings`       | Profile settings           |
+| `results`        | `DepartmentResult`         | View drive results         |
+| `offerletters`   | `DepartmentOfferLetter`    | View student offer letters |
+| `studentdetails` | `DepartmentStudentDetails` | View students              |
+| `notifications`  | `DepartmentNotification`   | View notifications         |
 
 **Backend Connected Endpoints:**
+
 - None confirmed connected. `DeptcoordinatorDash` components import `useTheme` and display hardcoded data.
 
 **Fully Hardcoded:**
+
 - Overview: hardcoded
 - Company: hardcoded
 - Student Details: exact same hardcoded `STUDENTS_DATA` array as CC dashboard
@@ -254,6 +262,7 @@ Backend/
 - Calendar, Notifications, Settings: NEEDS INVESTIGATION
 
 **DC Responsibilities:**
+
 - View students in their department
 - View offer letters of department students
 - View drive results filtered to department
@@ -266,21 +275,22 @@ Backend/
 **Intended User Role:** `student`  
 **Route Base:** `/studentdashboard`
 
-| Sub-Route | Component | Purpose |
-|---|---|---|
-| `` (index) | `Overview` | Student overview |
-| `companyregistration` | `Company` | Browse and apply for drives |
-| `offerletter` | `OfferLetters` | Upload/manage offer letters |
-| `internshipdetails` | `Internship` | Upload/manage internships |
-| `certificationdetails` | `Certification` | Upload/manage certifications |
-| `feedback` | `PlacementFeedbackSystem` | Feedback on drives |
-| `projectdetails` | `ProjectManager` | Add/manage projects |
-| `profilesettings` | `Profile` | View/edit student profile |
-| `calender` | `StudentCalendar` | View calendar events |
-| `resume` | `ResumeBuilder` | Multi-template resume builder |
-| `notifications` | `VolunteerNotifications` | View notifications |
+| Sub-Route              | Component                 | Purpose                       |
+| ---------------------- | ------------------------- | ----------------------------- |
+| `` (index)             | `Overview`                | Student overview              |
+| `companyregistration`  | `Company`                 | Browse and apply for drives   |
+| `offerletter`          | `OfferLetters`            | Upload/manage offer letters   |
+| `internshipdetails`    | `Internship`              | Upload/manage internships     |
+| `certificationdetails` | `Certification`           | Upload/manage certifications  |
+| `feedback`             | `PlacementFeedbackSystem` | Feedback on drives            |
+| `projectdetails`       | `ProjectManager`          | Add/manage projects           |
+| `profilesettings`      | `Profile`                 | View/edit student profile     |
+| `calender`             | `StudentCalendar`         | View calendar events          |
+| `resume`               | `ResumeBuilder`           | Multi-template resume builder |
+| `notifications`        | `VolunteerNotifications`  | View notifications            |
 
 **Backend Connected Endpoints:**
+
 - Company Drives: `GET /api/student/company-drives/` (eligibility-filtered list)
 - Apply: `POST /api/student/company-drives/{id}/apply/`
 - Offer Letters: `GET/POST/PATCH/DELETE /api/offer-letters/` — **broken: uses raw `axios` without auth token**
@@ -293,6 +303,7 @@ Backend/
 - First Login: `PATCH /api/students/complete-profile/`
 
 **Hardcoded / Non-functional:**
+
 - Overview: entire page uses hardcoded data (internship stats, project count, company count — none fetched from API)
 - Feedback: `getFeedbackCompanies()` fetches completed company list, but feedback is never persisted to backend (no Feedback model or endpoint)
 - Resume Builder: fully client-side, no persistence
@@ -305,21 +316,23 @@ Backend/
 **Intended User Role:** `volunteer`  
 **Route Base:** `/volunteerdashboard`
 
-| Sub-Route | Component | Purpose |
-|---|---|---|
-| `` (index) | `VolunteerOverview` | Overview of assigned drive |
-| `settings` | `VolunteerSetting` | Profile settings |
-| `history` | `HistoryPageVolunteer` | Drive history |
-| `company` | `VolunteerCompany` | View assigned drive company info |
-| `calender` | `VolunteerCalendar` | Calendar |
-| `notification` | `Notification` | View notifications |
+| Sub-Route      | Component              | Purpose                          |
+| -------------- | ---------------------- | -------------------------------- |
+| `` (index)     | `VolunteerOverview`    | Overview of assigned drive       |
+| `settings`     | `VolunteerSetting`     | Profile settings                 |
+| `history`      | `HistoryPageVolunteer` | Drive history                    |
+| `company`      | `VolunteerCompany`     | View assigned drive company info |
+| `calender`     | `VolunteerCalendar`    | Calendar                         |
+| `notification` | `Notification`         | View notifications               |
 
 **Backend Connected Endpoints:**
+
 - Volunteer profile + assigned drive: `GET /api/volunteer/me/`
 - Drive List (Volunteer): `fetchVolunteerProfile()` from `volunteerApi.js`
 - Notifications: `GET /api/notifications/` (filtered to volunteer recipients)
 
 **Hardcoded / Non-functional:**
+
 - Overview: `fetchVolunteerProfile()` is called — **partially integrated**: fetches real data but mapping from API response to UI state needs verification
 - Company view: imports `fetchVolunteerProfile` — **partially integrated**
 - History: NEEDS INVESTIGATION
@@ -330,57 +343,57 @@ Backend/
 
 ## 3. Complete Page-by-Page Audit
 
-| Dashboard | Page / Route | Frontend Status | Backend Status | Integration Status | Required Work |
-|---|---|---|---|---|---|
-| **Admin** | Overview | FRONTEND ONLY | EXISTS (stats, companies, staff endpoints) | NOT INTEGRATED | Connect to real API data |
-| **Admin** | Company/Add (Add Company) | PARTIALLY IMPLEMENTED | COMPLETE | PARTIALLY INTEGRATED | Full CRUD works; files upload works; some form-to-API mapping issues possible |
-| **Admin** | Company/Drive (Company Drives list) | FRONTEND ONLY | EXISTS | NOT INTEGRATED | Hardcoded data — connect to `/api/companies/` |
-| **Admin** | Company/Drive/Overview (Drive Overview) | FRONTEND ONLY | EXISTS (DriveApplication) | NOT INTEGRATED | Hardcoded drives — needs real company + application data |
-| **Admin** | Results | PARTIALLY IMPLEMENTED | COMPLETE | PARTIALLY INTEGRATED | Fetches real data; round results + decisions work; needs verification |
-| **Admin** | Staff Details | COMPLETE | COMPLETE | INTEGRATED | Full CRUD + colleges/departments dropdowns wired |
-| **Admin** | Add Students | COMPLETE | COMPLETE | INTEGRATED | CRUD + bulk import wired |
-| **Admin** | Student Details | COMPLETE | COMPLETE | INTEGRATED | Search + detail view + verification toggle work |
-| **Admin** | Volunteer Details | COMPLETE | COMPLETE | INTEGRATED | Full CRUD wired |
-| **Admin** | Notifications | COMPLETE | COMPLETE | INTEGRATED | Create, list, delete, stats all wired |
-| **Admin** | Calendar | PARTIALLY IMPLEMENTED | COMPLETE | PARTIALLY INTEGRATED | Fetches and creates events; uses raw `axios` without auth token |
-| **Admin** | Settings | FRONTEND ONLY | NOT IMPLEMENTED | NOT INTEGRATED | Pure UI — no backend for profile updates or password change |
-| **Admin** | Staff Permissions | NEEDS INVESTIGATION | NOT IMPLEMENTED | NOT INTEGRATED | `StaffPermission.jsx` exists but route not in App.jsx |
-| **College Coord.** | Overview | FRONTEND ONLY | PARTIAL | NOT INTEGRATED | Hardcoded stats |
-| **College Coord.** | Student Details | FRONTEND ONLY | EXISTS (admin student endpoint) | NOT INTEGRATED | Hardcoded student array |
-| **College Coord.** | Results | PARTIALLY IMPLEMENTED | COMPLETE | PARTIALLY INTEGRATED | Uses `companyApi.fetchDriveApplications()` — backend filters by college; needs verification |
-| **College Coord.** | Company | FRONTEND ONLY | EXISTS | NOT INTEGRATED | Hardcoded companies |
-| **College Coord.** | Notifications | COMPLETE | COMPLETE | INTEGRATED | Uses `notificationsApi` |
-| **College Coord.** | Calendar | NEEDS INVESTIGATION | COMPLETE | NEEDS INVESTIGATION | — |
-| **College Coord.** | Settings | FRONTEND ONLY | NOT IMPLEMENTED | NOT INTEGRATED | Pure UI |
-| **Dept. Coord.** | Overview | FRONTEND ONLY | PARTIAL | NOT INTEGRATED | Hardcoded stats |
-| **Dept. Coord.** | Company | FRONTEND ONLY | EXISTS | NOT INTEGRATED | Hardcoded companies |
-| **Dept. Coord.** | Calendar | NEEDS INVESTIGATION | COMPLETE | NEEDS INVESTIGATION | — |
-| **Dept. Coord.** | Settings | FRONTEND ONLY | NOT IMPLEMENTED | NOT INTEGRATED | Pure UI |
-| **Dept. Coord.** | Results | NEEDS INVESTIGATION | COMPLETE | NEEDS INVESTIGATION | — |
-| **Dept. Coord.** | Offer Letters | FRONTEND ONLY | EXISTS (OfferLetter model/view) | NOT INTEGRATED | Dept coordinator should see students' offer letters; not connected |
-| **Dept. Coord.** | Student Details | FRONTEND ONLY | EXISTS | NOT INTEGRATED | Hardcoded student array (same as CC) |
-| **Dept. Coord.** | Notifications | NEEDS INVESTIGATION | COMPLETE | NEEDS INVESTIGATION | — |
-| **Student** | Overview | FRONTEND ONLY | EXISTS (multiple) | NOT INTEGRATED | All stats hardcoded |
-| **Student** | Company Registration | PARTIALLY IMPLEMENTED | COMPLETE | PARTIALLY INTEGRATED | Fetches eligible drives; apply works; but auth token issues via `apiClient` |
-| **Student** | Offer Letters | PARTIALLY IMPLEMENTED | COMPLETE | BROKEN | Uses raw `axios` — no auth token sent; will return 401 |
-| **Student** | Internship | PARTIALLY IMPLEMENTED | COMPLETE | BROKEN | Uses raw `axios` — no auth token sent; will return 401 |
-| **Student** | Certification | PARTIALLY IMPLEMENTED | COMPLETE | BROKEN | Uses raw `axios` — no auth token sent; will return 401 |
-| **Student** | Projects | PARTIALLY IMPLEMENTED | COMPLETE | BROKEN | Uses raw `axios` + uses PUT not PATCH + no auth |
-| **Student** | Feedback | FRONTEND ONLY | NOT IMPLEMENTED | NOT INTEGRATED | Collects feedback locally only; no Feedback model/endpoint |
-| **Student** | Profile | PARTIALLY IMPLEMENTED | COMPLETE | PARTIALLY INTEGRATED | GET/PATCH profile works; profile image not persisted (only local preview) |
-| **Student** | Calendar | PARTIALLY IMPLEMENTED | COMPLETE | BROKEN | Uses raw `axios` + hardcoded college ID filter |
-| **Student** | Resume Builder | FRONTEND ONLY | NOT IMPLEMENTED | NOT INTEGRATED | Fully client-side; no persistence |
-| **Student** | Notifications | COMPLETE | COMPLETE | INTEGRATED | List + mark-read wired |
-| **Student** | First Time Login | COMPLETE | COMPLETE | INTEGRATED | Multi-step wizard submits to `/api/students/complete-profile/` |
-| **Volunteer** | Overview | PARTIALLY IMPLEMENTED | COMPLETE | PARTIALLY INTEGRATED | Fetches volunteer profile; display needs verification |
-| **Volunteer** | Company (Drive info) | PARTIALLY IMPLEMENTED | COMPLETE | PARTIALLY INTEGRATED | Uses volunteer profile data |
-| **Volunteer** | History | NEEDS INVESTIGATION | PARTIAL | NEEDS INVESTIGATION | — |
-| **Volunteer** | Calendar | NEEDS INVESTIGATION | COMPLETE | NEEDS INVESTIGATION | — |
-| **Volunteer** | Settings | FRONTEND ONLY | NOT IMPLEMENTED | NOT INTEGRATED | Pure UI |
-| **Volunteer** | Notifications | COMPLETE | COMPLETE | INTEGRATED | Volunteer filtered by recipient records |
-| **Public** | Login | COMPLETE | COMPLETE | INTEGRATED | JWT login + role-based redirect + is_verified check |
-| **Public** | Signup form | FRONTEND ONLY | NOT IMPLEMENTED | NOT INTEGRATED | Sign-up form renders but calls login endpoint; student accounts are admin-created |
-| **Public** | Landing, FAQ, Pricing, Docs, About, Contact, Services, Privacy | FRONTEND ONLY | NOT APPLICABLE | NOT APPLICABLE | Static marketing pages |
+| Dashboard          | Page / Route                                                   | Frontend Status       | Backend Status                             | Integration Status   | Required Work                                                                               |
+| ------------------ | -------------------------------------------------------------- | --------------------- | ------------------------------------------ | -------------------- | ------------------------------------------------------------------------------------------- |
+| **Admin**          | Overview                                                       | FRONTEND ONLY         | EXISTS (stats, companies, staff endpoints) | NOT INTEGRATED       | Connect to real API data                                                                    |
+| **Admin**          | Company/Add (Add Company)                                      | PARTIALLY IMPLEMENTED | COMPLETE                                   | PARTIALLY INTEGRATED | Full CRUD works; files upload works; some form-to-API mapping issues possible               |
+| **Admin**          | Company/Drive (Company Drives list)                            | FRONTEND ONLY         | EXISTS                                     | NOT INTEGRATED       | Hardcoded data — connect to `/api/companies/`                                               |
+| **Admin**          | Company/Drive/Overview (Drive Overview)                        | FRONTEND ONLY         | EXISTS (DriveApplication)                  | NOT INTEGRATED       | Hardcoded drives — needs real company + application data                                    |
+| **Admin**          | Results                                                        | PARTIALLY IMPLEMENTED | COMPLETE                                   | PARTIALLY INTEGRATED | Fetches real data; round results + decisions work; needs verification                       |
+| **Admin**          | Staff Details                                                  | COMPLETE              | COMPLETE                                   | INTEGRATED           | Full CRUD + colleges/departments dropdowns wired                                            |
+| **Admin**          | Add Students                                                   | COMPLETE              | COMPLETE                                   | INTEGRATED           | CRUD + bulk import wired                                                                    |
+| **Admin**          | Student Details                                                | COMPLETE              | COMPLETE                                   | INTEGRATED           | Search + detail view + verification toggle work                                             |
+| **Admin**          | Volunteer Details                                              | COMPLETE              | COMPLETE                                   | INTEGRATED           | Full CRUD wired                                                                             |
+| **Admin**          | Notifications                                                  | COMPLETE              | COMPLETE                                   | INTEGRATED           | Create, list, delete, stats all wired                                                       |
+| **Admin**          | Calendar                                                       | PARTIALLY IMPLEMENTED | COMPLETE                                   | PARTIALLY INTEGRATED | Fetches and creates events; uses raw `axios` without auth token                             |
+| **Admin**          | Settings                                                       | FRONTEND ONLY         | NOT IMPLEMENTED                            | NOT INTEGRATED       | Pure UI — no backend for profile updates or password change                                 |
+| **Admin**          | Staff Permissions                                              | NEEDS INVESTIGATION   | NOT IMPLEMENTED                            | NOT INTEGRATED       | `StaffPermission.jsx` exists but route not in App.jsx                                       |
+| **College Coord.** | Overview                                                       | FRONTEND ONLY         | PARTIAL                                    | NOT INTEGRATED       | Hardcoded stats                                                                             |
+| **College Coord.** | Student Details                                                | FRONTEND ONLY         | EXISTS (admin student endpoint)            | NOT INTEGRATED       | Hardcoded student array                                                                     |
+| **College Coord.** | Results                                                        | PARTIALLY IMPLEMENTED | COMPLETE                                   | PARTIALLY INTEGRATED | Uses `companyApi.fetchDriveApplications()` — backend filters by college; needs verification |
+| **College Coord.** | Company                                                        | FRONTEND ONLY         | EXISTS                                     | NOT INTEGRATED       | Hardcoded companies                                                                         |
+| **College Coord.** | Notifications                                                  | COMPLETE              | COMPLETE                                   | INTEGRATED           | Uses `notificationsApi`                                                                     |
+| **College Coord.** | Calendar                                                       | NEEDS INVESTIGATION   | COMPLETE                                   | NEEDS INVESTIGATION  | —                                                                                           |
+| **College Coord.** | Settings                                                       | FRONTEND ONLY         | NOT IMPLEMENTED                            | NOT INTEGRATED       | Pure UI                                                                                     |
+| **Dept. Coord.**   | Overview                                                       | FRONTEND ONLY         | PARTIAL                                    | NOT INTEGRATED       | Hardcoded stats                                                                             |
+| **Dept. Coord.**   | Company                                                        | FRONTEND ONLY         | EXISTS                                     | NOT INTEGRATED       | Hardcoded companies                                                                         |
+| **Dept. Coord.**   | Calendar                                                       | NEEDS INVESTIGATION   | COMPLETE                                   | NEEDS INVESTIGATION  | —                                                                                           |
+| **Dept. Coord.**   | Settings                                                       | FRONTEND ONLY         | NOT IMPLEMENTED                            | NOT INTEGRATED       | Pure UI                                                                                     |
+| **Dept. Coord.**   | Results                                                        | NEEDS INVESTIGATION   | COMPLETE                                   | NEEDS INVESTIGATION  | —                                                                                           |
+| **Dept. Coord.**   | Offer Letters                                                  | FRONTEND ONLY         | EXISTS (OfferLetter model/view)            | NOT INTEGRATED       | Dept coordinator should see students' offer letters; not connected                          |
+| **Dept. Coord.**   | Student Details                                                | FRONTEND ONLY         | EXISTS                                     | NOT INTEGRATED       | Hardcoded student array (same as CC)                                                        |
+| **Dept. Coord.**   | Notifications                                                  | NEEDS INVESTIGATION   | COMPLETE                                   | NEEDS INVESTIGATION  | —                                                                                           |
+| **Student**        | Overview                                                       | FRONTEND ONLY         | EXISTS (multiple)                          | NOT INTEGRATED       | All stats hardcoded                                                                         |
+| **Student**        | Company Registration                                           | PARTIALLY IMPLEMENTED | COMPLETE                                   | PARTIALLY INTEGRATED | Fetches eligible drives; apply works; but auth token issues via `apiClient`                 |
+| **Student**        | Offer Letters                                                  | PARTIALLY IMPLEMENTED | COMPLETE                                   | BROKEN               | Uses raw `axios` — no auth token sent; will return 401                                      |
+| **Student**        | Internship                                                     | PARTIALLY IMPLEMENTED | COMPLETE                                   | BROKEN               | Uses raw `axios` — no auth token sent; will return 401                                      |
+| **Student**        | Certification                                                  | PARTIALLY IMPLEMENTED | COMPLETE                                   | BROKEN               | Uses raw `axios` — no auth token sent; will return 401                                      |
+| **Student**        | Projects                                                       | PARTIALLY IMPLEMENTED | COMPLETE                                   | BROKEN               | Uses raw `axios` + uses PUT not PATCH + no auth                                             |
+| **Student**        | Feedback                                                       | FRONTEND ONLY         | NOT IMPLEMENTED                            | NOT INTEGRATED       | Collects feedback locally only; no Feedback model/endpoint                                  |
+| **Student**        | Profile                                                        | PARTIALLY IMPLEMENTED | COMPLETE                                   | PARTIALLY INTEGRATED | GET/PATCH profile works; profile image not persisted (only local preview)                   |
+| **Student**        | Calendar                                                       | PARTIALLY IMPLEMENTED | COMPLETE                                   | BROKEN               | Uses raw `axios` + hardcoded college ID filter                                              |
+| **Student**        | Resume Builder                                                 | FRONTEND ONLY         | NOT IMPLEMENTED                            | NOT INTEGRATED       | Fully client-side; no persistence                                                           |
+| **Student**        | Notifications                                                  | COMPLETE              | COMPLETE                                   | INTEGRATED           | List + mark-read wired                                                                      |
+| **Student**        | First Time Login                                               | COMPLETE              | COMPLETE                                   | INTEGRATED           | Multi-step wizard submits to `/api/students/complete-profile/`                              |
+| **Volunteer**      | Overview                                                       | PARTIALLY IMPLEMENTED | COMPLETE                                   | PARTIALLY INTEGRATED | Fetches volunteer profile; display needs verification                                       |
+| **Volunteer**      | Company (Drive info)                                           | PARTIALLY IMPLEMENTED | COMPLETE                                   | PARTIALLY INTEGRATED | Uses volunteer profile data                                                                 |
+| **Volunteer**      | History                                                        | NEEDS INVESTIGATION   | PARTIAL                                    | NEEDS INVESTIGATION  | —                                                                                           |
+| **Volunteer**      | Calendar                                                       | NEEDS INVESTIGATION   | COMPLETE                                   | NEEDS INVESTIGATION  | —                                                                                           |
+| **Volunteer**      | Settings                                                       | FRONTEND ONLY         | NOT IMPLEMENTED                            | NOT INTEGRATED       | Pure UI                                                                                     |
+| **Volunteer**      | Notifications                                                  | COMPLETE              | COMPLETE                                   | INTEGRATED           | Volunteer filtered by recipient records                                                     |
+| **Public**         | Login                                                          | COMPLETE              | COMPLETE                                   | INTEGRATED           | JWT login + role-based redirect + is_verified check                                         |
+| **Public**         | Signup form                                                    | FRONTEND ONLY         | NOT IMPLEMENTED                            | NOT INTEGRATED       | Sign-up form renders but calls login endpoint; student accounts are admin-created           |
+| **Public**         | Landing, FAQ, Pricing, Docs, About, Contact, Services, Privacy | FRONTEND ONLY         | NOT APPLICABLE                             | NOT APPLICABLE       | Static marketing pages                                                                      |
 
 ---
 
@@ -388,109 +401,109 @@ Backend/
 
 ### Authentication Endpoints
 
-| Method | Route | Purpose | Auth Required | Permission | Status |
-|---|---|---|---|---|---|
-| POST | `/api/auth/login/` | Login, return JWT pair + user info | None | AllowAny | ✅ COMPLETE |
-| POST | `/api/auth/logout/` | Blacklist refresh token | None | AllowAny | ✅ COMPLETE |
-| POST | `/api/auth/refresh/` | Refresh access token | None | AllowAny (SimpleJWT) | ✅ COMPLETE |
+| Method | Route                | Purpose                            | Auth Required | Permission           | Status      |
+| ------ | -------------------- | ---------------------------------- | ------------- | -------------------- | ----------- |
+| POST   | `/api/auth/login/`   | Login, return JWT pair + user info | None          | AllowAny             | ✅ COMPLETE |
+| POST   | `/api/auth/logout/`  | Blacklist refresh token            | None          | AllowAny             | ✅ COMPLETE |
+| POST   | `/api/auth/refresh/` | Refresh access token               | None          | AllowAny (SimpleJWT) | ✅ COMPLETE |
 
 ### Student Endpoints
 
-| Method | Route | Purpose | Permission | Status |
-|---|---|---|---|---|
-| GET | `/api/students/` | List students (admin-scoped, filterable) | IsAdmin | ✅ COMPLETE |
-| POST | `/api/students/` | Create student (admin creates, sets random password) | IsAdmin | ✅ COMPLETE |
-| GET | `/api/students/{id}/` | Student detail with nested data | IsAdmin | ✅ COMPLETE |
-| PATCH | `/api/students/{id}/` | Update student | IsAdmin | ✅ COMPLETE |
-| DELETE | `/api/students/{id}/` | Delete student + user | IsAdmin | ✅ COMPLETE |
-| GET | `/api/students/stats/` | Aggregate stats | IsAdmin | ✅ COMPLETE |
-| POST | `/api/students/import/` | Bulk import from JSON rows | IsAdmin | ✅ COMPLETE |
-| GET | `/api/students/complete-profile/` | Student self-profile read | IsStudent | ✅ COMPLETE |
-| PATCH | `/api/students/complete-profile/` | Student self-profile update + verify | IsStudent | ✅ COMPLETE |
+| Method | Route                             | Purpose                                              | Permission | Status      |
+| ------ | --------------------------------- | ---------------------------------------------------- | ---------- | ----------- |
+| GET    | `/api/students/`                  | List students (admin-scoped, filterable)             | IsAdmin    | ✅ COMPLETE |
+| POST   | `/api/students/`                  | Create student (admin creates, sets random password) | IsAdmin    | ✅ COMPLETE |
+| GET    | `/api/students/{id}/`             | Student detail with nested data                      | IsAdmin    | ✅ COMPLETE |
+| PATCH  | `/api/students/{id}/`             | Update student                                       | IsAdmin    | ✅ COMPLETE |
+| DELETE | `/api/students/{id}/`             | Delete student + user                                | IsAdmin    | ✅ COMPLETE |
+| GET    | `/api/students/stats/`            | Aggregate stats                                      | IsAdmin    | ✅ COMPLETE |
+| POST   | `/api/students/import/`           | Bulk import from JSON rows                           | IsAdmin    | ✅ COMPLETE |
+| GET    | `/api/students/complete-profile/` | Student self-profile read                            | IsStudent  | ✅ COMPLETE |
+| PATCH  | `/api/students/complete-profile/` | Student self-profile update + verify                 | IsStudent  | ✅ COMPLETE |
 
 ### Company Endpoints
 
-| Method | Route | Purpose | Permission | Status |
-|---|---|---|---|---|
-| GET | `/api/companies/` | List companies | IsAdminOrStaff | ✅ COMPLETE |
-| POST | `/api/companies/` | Create company drive | IsAdminOrStaff | ✅ COMPLETE |
-| GET | `/api/companies/{id}/` | Company detail | IsAdminOrStaff | ✅ COMPLETE |
-| PATCH | `/api/companies/{id}/` | Update company | IsAdminOrStaff | ✅ COMPLETE |
-| DELETE | `/api/companies/{id}/` | Delete company | IsAdminOrStaff | ✅ COMPLETE |
-| GET | `/api/companies/dashboard-stats/` | Aggregate stats | IsAdminOrStaff | ✅ COMPLETE |
-| POST | `/api/companies/{id}/upload-file/` | Upload company files | IsAdminOrStaff | ✅ COMPLETE |
-| DELETE | `/api/companies/{id}/delete-file/{file_id}/` | Delete company file | IsAdminOrStaff | ✅ COMPLETE |
+| Method | Route                                        | Purpose              | Permission     | Status      |
+| ------ | -------------------------------------------- | -------------------- | -------------- | ----------- |
+| GET    | `/api/companies/`                            | List companies       | IsAdminOrStaff | ✅ COMPLETE |
+| POST   | `/api/companies/`                            | Create company drive | IsAdminOrStaff | ✅ COMPLETE |
+| GET    | `/api/companies/{id}/`                       | Company detail       | IsAdminOrStaff | ✅ COMPLETE |
+| PATCH  | `/api/companies/{id}/`                       | Update company       | IsAdminOrStaff | ✅ COMPLETE |
+| DELETE | `/api/companies/{id}/`                       | Delete company       | IsAdminOrStaff | ✅ COMPLETE |
+| GET    | `/api/companies/dashboard-stats/`            | Aggregate stats      | IsAdminOrStaff | ✅ COMPLETE |
+| POST   | `/api/companies/{id}/upload-file/`           | Upload company files | IsAdminOrStaff | ✅ COMPLETE |
+| DELETE | `/api/companies/{id}/delete-file/{file_id}/` | Delete company file  | IsAdminOrStaff | ✅ COMPLETE |
 
 ### Student Company Drive Endpoints
 
-| Method | Route | Purpose | Permission | Status |
-|---|---|---|---|---|
-| GET | `/api/student/company-drives/` | Eligibility-filtered drive list | IsStudent | ✅ COMPLETE |
-| GET | `/api/student/company-drives/{id}/eligibility/` | Check single drive eligibility | IsStudent | ✅ COMPLETE |
-| POST | `/api/student/company-drives/{id}/apply/` | Apply for drive | IsStudent | ✅ COMPLETE |
+| Method | Route                                           | Purpose                         | Permission | Status      |
+| ------ | ----------------------------------------------- | ------------------------------- | ---------- | ----------- |
+| GET    | `/api/student/company-drives/`                  | Eligibility-filtered drive list | IsStudent  | ✅ COMPLETE |
+| GET    | `/api/student/company-drives/{id}/eligibility/` | Check single drive eligibility  | IsStudent  | ✅ COMPLETE |
+| POST   | `/api/student/company-drives/{id}/apply/`       | Apply for drive                 | IsStudent  | ✅ COMPLETE |
 
 ### Drive Results Endpoints
 
-| Method | Route | Purpose | Permission | Status |
-|---|---|---|---|---|
-| GET | `/api/drive-applications/` | List applications (admin/staff scoped) | IsAdminOrStaffResults | ✅ COMPLETE |
-| GET | `/api/drive-applications/{id}/` | Application detail | IsAdminOrStaffResults | ✅ COMPLETE |
-| PATCH | `/api/drive-applications/{id}/round-result/` | Record round pass/fail | IsAdmin | ✅ COMPLETE |
-| PATCH | `/api/drive-applications/{id}/decision/` | Set final outcome | IsAdmin | ✅ COMPLETE |
-| GET | `/api/drive-rounds/` | List rounds (filterable by company) | IsAdmin | ✅ COMPLETE |
-| POST | `/api/drive-rounds/` | Create drive round | IsAdmin | ✅ COMPLETE |
-| DELETE | `/api/drive-rounds/{id}/` | Delete round (blocked if results exist) | IsAdmin | ✅ COMPLETE |
+| Method | Route                                        | Purpose                                 | Permission            | Status      |
+| ------ | -------------------------------------------- | --------------------------------------- | --------------------- | ----------- |
+| GET    | `/api/drive-applications/`                   | List applications (admin/staff scoped)  | IsAdminOrStaffResults | ✅ COMPLETE |
+| GET    | `/api/drive-applications/{id}/`              | Application detail                      | IsAdminOrStaffResults | ✅ COMPLETE |
+| PATCH  | `/api/drive-applications/{id}/round-result/` | Record round pass/fail                  | IsAdmin               | ✅ COMPLETE |
+| PATCH  | `/api/drive-applications/{id}/decision/`     | Set final outcome                       | IsAdmin               | ✅ COMPLETE |
+| GET    | `/api/drive-rounds/`                         | List rounds (filterable by company)     | IsAdmin               | ✅ COMPLETE |
+| POST   | `/api/drive-rounds/`                         | Create drive round                      | IsAdmin               | ✅ COMPLETE |
+| DELETE | `/api/drive-rounds/{id}/`                    | Delete round (blocked if results exist) | IsAdmin               | ✅ COMPLETE |
 
 ### Student Profile Data Endpoints (Student-only)
 
-| Method | Route | Purpose | Permission | Status |
-|---|---|---|---|---|
-| GET/POST/PATCH/DELETE | `/api/internships/` + `/{id}/` | Student internship CRUD | IsStudent | ✅ COMPLETE |
-| GET/POST/PATCH/DELETE | `/api/certifications/` + `/{id}/` | Student certification CRUD | IsStudent | ✅ COMPLETE |
-| GET/POST/PATCH/DELETE | `/api/offer-letters/` + `/{id}/` | Student offer letter CRUD | IsStudent | ✅ COMPLETE |
-| GET/POST/PATCH/DELETE | `/api/projects/` + `/{id}/` | Student project CRUD | IsStudent | ✅ COMPLETE |
+| Method                | Route                             | Purpose                    | Permission | Status      |
+| --------------------- | --------------------------------- | -------------------------- | ---------- | ----------- |
+| GET/POST/PATCH/DELETE | `/api/internships/` + `/{id}/`    | Student internship CRUD    | IsStudent  | ✅ COMPLETE |
+| GET/POST/PATCH/DELETE | `/api/certifications/` + `/{id}/` | Student certification CRUD | IsStudent  | ✅ COMPLETE |
+| GET/POST/PATCH/DELETE | `/api/offer-letters/` + `/{id}/`  | Student offer letter CRUD  | IsStudent  | ✅ COMPLETE |
+| GET/POST/PATCH/DELETE | `/api/projects/` + `/{id}/`       | Student project CRUD       | IsStudent  | ✅ COMPLETE |
 
 ### Staff & Volunteer Endpoints
 
-| Method | Route | Purpose | Permission | Status |
-|---|---|---|---|---|
-| GET | `/api/staff/` | List staff (admin-scoped) | IsAdmin | ✅ COMPLETE |
-| POST | `/api/staff/` | Create staff member + user | IsAdmin | ✅ COMPLETE |
-| PATCH | `/api/staff/{id}/` | Update staff | IsAdmin | ✅ COMPLETE |
-| DELETE | `/api/staff/{id}/` | Delete staff | IsAdmin | ✅ COMPLETE |
-| GET | `/api/volunteers/` | List volunteers | IsAdmin | ✅ COMPLETE |
-| POST | `/api/volunteers/` | Create volunteer + user | IsAdmin | ✅ COMPLETE |
-| PATCH | `/api/volunteers/{id}/` | Update volunteer | IsAdmin | ✅ COMPLETE |
-| DELETE | `/api/volunteers/{id}/` | Delete volunteer | IsAdmin | ✅ COMPLETE |
-| GET | `/api/volunteer/me/` | Volunteer self + assigned drive data | IsVolunteer | ✅ COMPLETE |
+| Method | Route                   | Purpose                              | Permission  | Status      |
+| ------ | ----------------------- | ------------------------------------ | ----------- | ----------- |
+| GET    | `/api/staff/`           | List staff (admin-scoped)            | IsAdmin     | ✅ COMPLETE |
+| POST   | `/api/staff/`           | Create staff member + user           | IsAdmin     | ✅ COMPLETE |
+| PATCH  | `/api/staff/{id}/`      | Update staff                         | IsAdmin     | ✅ COMPLETE |
+| DELETE | `/api/staff/{id}/`      | Delete staff                         | IsAdmin     | ✅ COMPLETE |
+| GET    | `/api/volunteers/`      | List volunteers                      | IsAdmin     | ✅ COMPLETE |
+| POST   | `/api/volunteers/`      | Create volunteer + user              | IsAdmin     | ✅ COMPLETE |
+| PATCH  | `/api/volunteers/{id}/` | Update volunteer                     | IsAdmin     | ✅ COMPLETE |
+| DELETE | `/api/volunteers/{id}/` | Delete volunteer                     | IsAdmin     | ✅ COMPLETE |
+| GET    | `/api/volunteer/me/`    | Volunteer self + assigned drive data | IsVolunteer | ✅ COMPLETE |
 
 ### Notifications Endpoints
 
-| Method | Route | Purpose | Permission | Status |
-|---|---|---|---|---|
-| GET | `/api/notifications/` | List (filtered by user type/college/dept/year) | IsAuthenticated | ✅ COMPLETE |
-| POST | `/api/notifications/` | Create + fan-out to recipients | IsAdmin | ✅ COMPLETE |
-| DELETE | `/api/notifications/{id}/` | Delete notification | IsAdmin | ✅ COMPLETE |
-| GET | `/api/notifications/stats/` | Aggregate counts by type | IsAdmin | ✅ COMPLETE |
-| POST | `/api/notifications/{id}/mark_read/` | Mark notification as read | IsAuthenticated | ✅ COMPLETE |
+| Method | Route                                | Purpose                                        | Permission      | Status      |
+| ------ | ------------------------------------ | ---------------------------------------------- | --------------- | ----------- |
+| GET    | `/api/notifications/`                | List (filtered by user type/college/dept/year) | IsAuthenticated | ✅ COMPLETE |
+| POST   | `/api/notifications/`                | Create + fan-out to recipients                 | IsAdmin         | ✅ COMPLETE |
+| DELETE | `/api/notifications/{id}/`           | Delete notification                            | IsAdmin         | ✅ COMPLETE |
+| GET    | `/api/notifications/stats/`          | Aggregate counts by type                       | IsAdmin         | ✅ COMPLETE |
+| POST   | `/api/notifications/{id}/mark_read/` | Mark notification as read                      | IsAuthenticated | ✅ COMPLETE |
 
 ### Calendar Endpoints
 
-| Method | Route | Purpose | Permission | Status |
-|---|---|---|---|---|
-| GET | `/api/events/` | List calendar events | IsCalendarReader | ✅ COMPLETE |
-| POST | `/api/events/` | Create event | IsAdmin (write) | ✅ COMPLETE |
-| PATCH | `/api/events/{id}/` | Update event | IsAdmin (write) | ✅ COMPLETE |
-| DELETE | `/api/events/{id}/` | Delete event | IsAdmin (write) | ✅ COMPLETE |
+| Method | Route               | Purpose              | Permission       | Status      |
+| ------ | ------------------- | -------------------- | ---------------- | ----------- |
+| GET    | `/api/events/`      | List calendar events | IsCalendarReader | ✅ COMPLETE |
+| POST   | `/api/events/`      | Create event         | IsAdmin (write)  | ✅ COMPLETE |
+| PATCH  | `/api/events/{id}/` | Update event         | IsAdmin (write)  | ✅ COMPLETE |
+| DELETE | `/api/events/{id}/` | Delete event         | IsAdmin (write)  | ✅ COMPLETE |
 
 ### Organization Endpoints
 
-| Method | Route | Purpose | Permission | Status |
-|---|---|---|---|---|
-| GET | `/api/colleges/` | List colleges (admin-scoped) | IsAdmin | ✅ COMPLETE |
-| GET | `/api/colleges/{id}/` | College detail | IsAdmin | ✅ COMPLETE |
-| GET | `/api/departments/` | List departments (filterable by college) | IsAdmin | ✅ COMPLETE |
-| GET | `/api/departments/{id}/` | Department detail | IsAdmin | ✅ COMPLETE |
+| Method | Route                    | Purpose                                  | Permission | Status      |
+| ------ | ------------------------ | ---------------------------------------- | ---------- | ----------- |
+| GET    | `/api/colleges/`         | List colleges (admin-scoped)             | IsAdmin    | ✅ COMPLETE |
+| GET    | `/api/colleges/{id}/`    | College detail                           | IsAdmin    | ✅ COMPLETE |
+| GET    | `/api/departments/`      | List departments (filterable by college) | IsAdmin    | ✅ COMPLETE |
+| GET    | `/api/departments/{id}/` | Department detail                        | IsAdmin    | ✅ COMPLETE |
 
 ### Missing / Non-existent Backend
 
@@ -581,21 +594,21 @@ ADMIN creates Volunteer
 
 ### Source of Truth per Entity
 
-| Entity | Source of Truth | Created By | Consumed By |
-|---|---|---|---|
-| Company Drive | Backend DB | Admin | Admin, CC, DC, Students, Volunteers |
-| Drive Application | Backend DB | Student (self-apply) | Admin, CC, DC, Volunteer |
-| Application Round Result | Backend DB | Admin | Admin, CC, DC |
-| Student | Backend DB | Admin | Student self, Admin, CC, DC |
-| Staff | Backend DB | Admin | Admin, Staff (login only) |
-| Volunteer | Backend DB | Admin | Admin, Volunteer (self) |
-| Notification | Backend DB | Admin | All roles via NotificationRecipient |
-| Calendar Event | Backend DB | Admin | All roles |
-| Offer Letter | Backend DB | Student (self-upload) | Student, DC (view) |
-| Internship | Backend DB | Student (self-upload) | Student |
-| Certification | Backend DB | Student (self-upload) | Student |
-| Project | Backend DB | Student (self-create) | Student |
-| Feedback | NOWHERE | Student (UI only) | NOBODY — not persisted |
+| Entity                   | Source of Truth | Created By            | Consumed By                         |
+| ------------------------ | --------------- | --------------------- | ----------------------------------- |
+| Company Drive            | Backend DB      | Admin                 | Admin, CC, DC, Students, Volunteers |
+| Drive Application        | Backend DB      | Student (self-apply)  | Admin, CC, DC, Volunteer            |
+| Application Round Result | Backend DB      | Admin                 | Admin, CC, DC                       |
+| Student                  | Backend DB      | Admin                 | Student self, Admin, CC, DC         |
+| Staff                    | Backend DB      | Admin                 | Admin, Staff (login only)           |
+| Volunteer                | Backend DB      | Admin                 | Admin, Volunteer (self)             |
+| Notification             | Backend DB      | Admin                 | All roles via NotificationRecipient |
+| Calendar Event           | Backend DB      | Admin                 | All roles                           |
+| Offer Letter             | Backend DB      | Student (self-upload) | Student, DC (view)                  |
+| Internship               | Backend DB      | Student (self-upload) | Student                             |
+| Certification            | Backend DB      | Student (self-upload) | Student                             |
+| Project                  | Backend DB      | Student (self-create) | Student                             |
+| Feedback                 | NOWHERE         | Student (UI only)     | NOBODY — not persisted              |
 
 ### Key Business Logic Flow (Mermaid)
 
@@ -722,45 +735,45 @@ flowchart TD
 
 ### Security Findings
 
-| Severity | Issue | Location | Recommendation |
-|---|---|---|---|
-| 🔴 CRITICAL | Cloudinary `API_SECRET` stored in `.env` and `.env` is not in `.gitignore` list (or if it is, the file is committed) | Backend/.env | Rotate credentials. Add `.env` to `.gitignore`. Use environment variables in deployment. Never commit secrets. |
-| 🔴 CRITICAL | Database password stored in `.env` in plaintext with no `.gitignore` | Backend/.env | Same as above |
-| 🔴 HIGH | No token refresh interceptor — 401 responses are not automatically retried with a refreshed token, leaving sessions silently broken | `client.js` | Add Axios response interceptor: on 401, call `/auth/refresh/`, retry original request. On second failure, redirect to `/login`. |
-| 🟠 HIGH | `ProtectedRoute` only checks `localStorage`/`sessionStorage` for access token presence, never validates token expiry or signature on the client | `App.jsx` | Use token expiry check (decode JWT) in `ProtectedRoute`. Always enforce server-side authorization (backend already does this correctly). |
-| 🟠 HIGH | No CSRF protection for state-changing requests | `settings.py` | CSRF middleware is present but `corsheaders` with `CORS_ALLOWED_ORIGINS` and JWT (not cookies) means CSRF is not the main concern. However, verify cookie-based session endpoints are protected. |
-| 🟡 MEDIUM | `DEBUG` defaults to `False` in settings but the env fallback string check is correct. Verify in production that `DJANGO_DEBUG` is not set to true. | `settings.py` | Document deployment checklist item |
-| 🟡 MEDIUM | `DJANGO_SECRET_KEY` has an insecure default (`'django-insecure-…'`) — if `.env` is missing in production this default is used | `settings.py` | In production, raise an exception if `DJANGO_SECRET_KEY` is not set via environment |
-| 🟡 MEDIUM | Student profile image upload in `FirstTimeLogin.jsx` stores image only as base64 in component state — the image is never sent to the backend. `User.profile_image` field exists on the model but is unreachable | `FirstTimeLogin.jsx` | Add image upload to `PATCH /api/students/complete-profile/` endpoint using `multipart/form-data` |
-| 🟡 MEDIUM | `OrganizationViewSet` (colleges, departments) are `IsAdmin` only. CC/DC can't query their own college/department info | `org_views.py` | Add a read permission for CC/DC to access their own college/department |
-| 🟡 MEDIUM | `fetchDepartments()` in `staffApi.js` is accessible to the admin frontend but `DepartmentViewSet` is `IsAdmin`. This is correct but CC/DC lookup of their department has no endpoint | `org_views.py` | Add a self-info endpoint for staff |
-| 🟢 LOW | No rate limiting on login endpoint — brute-force possible | `auth_views.py` | Add `django-ratelimit` or `django-axes` for login protection in production |
-| 🟢 LOW | Error responses in `LoginView` are identical for "user not found" and "wrong password" — this is intentional and correct | `auth_views.py` | Good practice, keep as-is |
-| 🟢 LOW | `AllowAny` on `LogoutView` means anyone can blacklist any refresh token they know | `auth_views.py` | Acceptable; no information is leaked. Keep as-is. |
+| Severity    | Issue                                                                                                                                                                                                           | Location             | Recommendation                                                                                                                                                                                   |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 🔴 CRITICAL | Cloudinary `API_SECRET` stored in `.env` and `.env` is not in `.gitignore` list (or if it is, the file is committed)                                                                                            | Backend/.env         | Rotate credentials. Add `.env` to `.gitignore`. Use environment variables in deployment. Never commit secrets.                                                                                   |
+| 🔴 CRITICAL | Database password stored in `.env` in plaintext with no `.gitignore`                                                                                                                                            | Backend/.env         | Same as above                                                                                                                                                                                    |
+| 🔴 HIGH     | No token refresh interceptor — 401 responses are not automatically retried with a refreshed token, leaving sessions silently broken                                                                             | `client.js`          | Add Axios response interceptor: on 401, call `/auth/refresh/`, retry original request. On second failure, redirect to `/login`.                                                                  |
+| 🟠 HIGH     | `ProtectedRoute` only checks `localStorage`/`sessionStorage` for access token presence, never validates token expiry or signature on the client                                                                 | `App.jsx`            | Use token expiry check (decode JWT) in `ProtectedRoute`. Always enforce server-side authorization (backend already does this correctly).                                                         |
+| 🟠 HIGH     | No CSRF protection for state-changing requests                                                                                                                                                                  | `settings.py`        | CSRF middleware is present but `corsheaders` with `CORS_ALLOWED_ORIGINS` and JWT (not cookies) means CSRF is not the main concern. However, verify cookie-based session endpoints are protected. |
+| 🟡 MEDIUM   | `DEBUG` defaults to `False` in settings but the env fallback string check is correct. Verify in production that `DJANGO_DEBUG` is not set to true.                                                              | `settings.py`        | Document deployment checklist item                                                                                                                                                               |
+| 🟡 MEDIUM   | `DJANGO_SECRET_KEY` has an insecure default (`'django-insecure-…'`) — if `.env` is missing in production this default is used                                                                                   | `settings.py`        | In production, raise an exception if `DJANGO_SECRET_KEY` is not set via environment                                                                                                              |
+| 🟡 MEDIUM   | Student profile image upload in `FirstTimeLogin.jsx` stores image only as base64 in component state — the image is never sent to the backend. `User.profile_image` field exists on the model but is unreachable | `FirstTimeLogin.jsx` | Add image upload to `PATCH /api/students/complete-profile/` endpoint using `multipart/form-data`                                                                                                 |
+| 🟡 MEDIUM   | `OrganizationViewSet` (colleges, departments) are `IsAdmin` only. CC/DC can't query their own college/department info                                                                                           | `org_views.py`       | Add a read permission for CC/DC to access their own college/department                                                                                                                           |
+| 🟡 MEDIUM   | `fetchDepartments()` in `staffApi.js` is accessible to the admin frontend but `DepartmentViewSet` is `IsAdmin`. This is correct but CC/DC lookup of their department has no endpoint                            | `org_views.py`       | Add a self-info endpoint for staff                                                                                                                                                               |
+| 🟢 LOW      | No rate limiting on login endpoint — brute-force possible                                                                                                                                                       | `auth_views.py`      | Add `django-ratelimit` or `django-axes` for login protection in production                                                                                                                       |
+| 🟢 LOW      | Error responses in `LoginView` are identical for "user not found" and "wrong password" — this is intentional and correct                                                                                        | `auth_views.py`      | Good practice, keep as-is                                                                                                                                                                        |
+| 🟢 LOW      | `AllowAny` on `LogoutView` means anyone can blacklist any refresh token they know                                                                                                                               | `auth_views.py`      | Acceptable; no information is leaked. Keep as-is.                                                                                                                                                |
 
 ### Performance Findings
 
-| Issue | Location | Recommendation |
-|---|---|---|
-| No pagination on company list | `company_views.py` | Add `PageNumberPagination` |
-| No pagination on student list | `admin_student_views.py` | Add `PageNumberPagination` (already has search/filter) |
-| No pagination on staff list | `staff_views.py` | Add `PageNumberPagination` |
-| Notification filter iterates all notifications in Python | `notification_views.py` | Move college/dept/year matching into a database query using `Q` objects |
-| `NotificationCreateSerializer` iterates all students in Python for fan-out | `notification_serializers.py` | Use database filtering for recipient matching |
-| No `select_related`/`prefetch_related` on some viewsets | Various | Audit N+1 queries: `VolunteerViewSet`, `CalendarEventViewSet` |
-| Font injection on every render | Multiple components | Move to `index.css` or a single `<link>` in `index.html` |
-| No code splitting or lazy loading | `App.jsx` | Use `React.lazy()` + `Suspense` for dashboard route chunks |
-| `StudentCompanyDriveViewSet.list` checks eligibility in Python for every company | `company_views.py` | For large datasets, consider pre-computing eligibility or batching |
+| Issue                                                                            | Location                      | Recommendation                                                          |
+| -------------------------------------------------------------------------------- | ----------------------------- | ----------------------------------------------------------------------- |
+| No pagination on company list                                                    | `company_views.py`            | Add `PageNumberPagination`                                              |
+| No pagination on student list                                                    | `admin_student_views.py`      | Add `PageNumberPagination` (already has search/filter)                  |
+| No pagination on staff list                                                      | `staff_views.py`              | Add `PageNumberPagination`                                              |
+| Notification filter iterates all notifications in Python                         | `notification_views.py`       | Move college/dept/year matching into a database query using `Q` objects |
+| `NotificationCreateSerializer` iterates all students in Python for fan-out       | `notification_serializers.py` | Use database filtering for recipient matching                           |
+| No `select_related`/`prefetch_related` on some viewsets                          | Various                       | Audit N+1 queries: `VolunteerViewSet`, `CalendarEventViewSet`           |
+| Font injection on every render                                                   | Multiple components           | Move to `index.css` or a single `<link>` in `index.html`                |
+| No code splitting or lazy loading                                                | `App.jsx`                     | Use `React.lazy()` + `Suspense` for dashboard route chunks              |
+| `StudentCompanyDriveViewSet.list` checks eligibility in Python for every company | `company_views.py`            | For large datasets, consider pre-computing eligibility or batching      |
 
 ### Database Design Concerns
 
-| Issue | Recommendation |
-|---|---|
-| `placed_student_prn` and `internship_selected_prn` on `Company` are plain `TextField` storing comma-separated PRNs | These should be derived from `DriveApplication.outcome` rather than stored as denormalized text |
-| `Company` model has 50+ fields, many of which are college-specific selection counts (pccoe_*, pccoer_*, etc.) — tightly coupled to specific institution names | These should be a separate `CollegeSelectionResult` model keyed to `(Company, College)` for scalability |
-| `Volunteer.drive` is a nullable FK to `Company` — one volunteer can only be assigned to one drive | Acceptable for current design; note this if multi-drive volunteers are needed |
-| No `audit_log` table | For sensitive admin operations (deleting students, changing staff status), an audit trail is recommended |
-| `DriveApplication` is ordered by `-created_at` in Meta but most queries sort by student PRN | Add index on `(company, student)` — the unique constraint provides this index |
+| Issue                                                                                                                                                           | Recommendation                                                                                           |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `placed_student_prn` and `internship_selected_prn` on `Company` are plain `TextField` storing comma-separated PRNs                                              | These should be derived from `DriveApplication.outcome` rather than stored as denormalized text          |
+| `Company` model has 50+ fields, many of which are college-specific selection counts (pccoe*\*, pccoer*\*, etc.) — tightly coupled to specific institution names | These should be a separate `CollegeSelectionResult` model keyed to `(Company, College)` for scalability  |
+| `Volunteer.drive` is a nullable FK to `Company` — one volunteer can only be assigned to one drive                                                               | Acceptable for current design; note this if multi-drive volunteers are needed                            |
+| No `audit_log` table                                                                                                                                            | For sensitive admin operations (deleting students, changing staff status), an audit trail is recommended |
+| `DriveApplication` is ordered by `-created_at` in Meta but most queries sort by student PRN                                                                     | Add index on `(company, student)` — the unique constraint provides this index                            |
 
 ---
 
@@ -775,6 +788,7 @@ flowchart TD
 **Existing code to reuse:** `client.js` structure, `apiClient` instance
 
 **Frontend changes required:**
+
 1. Add Axios **response interceptor** in `client.js`: on 401, call `POST /api/auth/refresh/` with stored refresh token, store new access token, retry original request. On second 401 or if refresh token is missing, clear storage and redirect to `/login`.
 2. Create a **`AuthContext`** (`Utils/context/AuthContext.jsx`) that holds `{ user, accessToken, login, logout }`, reads initial state from storage, exposes the user object to all components.
 3. Update `ProtectedRoute` in `App.jsx` to consume `AuthContext` instead of reading `localStorage` directly.
@@ -785,6 +799,7 @@ flowchart TD
 8. Fix `projectApi.js`: change `PUT` to `PATCH`.
 
 **Backend changes required:**
+
 1. Secure `.env` — verify it is in `.gitignore`.
 2. Add `DJANGO_SECRET_KEY` validation: raise `ImproperlyConfigured` if key equals the insecure default in non-DEBUG mode.
 
@@ -795,6 +810,7 @@ flowchart TD
 **Testing requirements:** Login → verify token stored → access protected route → let token expire → verify silent refresh → logout → verify blacklisted token is rejected.
 
 **Acceptance criteria:**
+
 - All five dashboards load real data after login without 401 errors
 - Expired access token auto-refreshes without user action
 - Logout revokes refresh token
@@ -813,6 +829,7 @@ flowchart TD
 **Existing code to reuse:** `getDashboardStats()` in `companyAPI.js`, `fetchStudentStats()` in `studentsApi.js`, `fetchStaff()` in `staffApi.js`
 
 **Frontend changes required:**
+
 1. On mount, call `getDashboardStats()` → total companies, open drives, completed, total placements.
 2. Call `fetchStudentStats()` → total students, active students.
 3. Call `fetchStaff()` → count staff members.
@@ -823,6 +840,7 @@ flowchart TD
 8. Display logged-in user name from `AuthContext` in the top-bar (remove hardcoded "User Name").
 
 **Backend changes required:**
+
 1. Create a new `GET /api/admin/overview-stats/` endpoint that returns in a single query: `{ total_companies, open_drives, completed_drives, total_placements, total_students, active_students, total_staff }`.
    - Reuses `Company`, `Student`, `Staff` queries.
    - Requires `IsAdmin` permission.
@@ -842,6 +860,7 @@ flowchart TD
 **Phase 1 is a prerequisite.**
 
 **Frontend changes required:**
+
 1. **Overview**: Build a `GET /api/student/overview/` call or aggregate data from multiple APIs: internship count, certification count, project count, applied drives count, offer letters count. Alternatively, call each respective endpoint and derive counts.
 2. **Internship**: Replace `internshipApi.js` calls — now using `apiClient`. Add loading/error states.
 3. **Certification**: Same fix.
@@ -851,6 +870,7 @@ flowchart TD
 7. **Profile**: Profile image — send image file in `multipart/form-data` to backend.
 
 **Backend changes required:**
+
 1. Add a `GET /api/student/overview-stats/` endpoint (or use `complete-profile` GET + aggregation): returns count of internships, certifications, projects, offer letters, applied drives for the authenticated student.
 2. Update `StudentProfileCompleteView.patch()` to handle `profile_image` file upload and save to `User.profile_image`.
 
@@ -869,11 +889,13 @@ flowchart TD
 **Scope:** `AdminDashboard/Company/CompanyDrives.jsx`, `DriveOverview.jsx`
 
 **Frontend changes required:**
+
 1. **Company Drives list**: Fetch from `GET /api/companies/` using `fetchCompanies()`. Display real company cards. Add search and filter.
 2. **Drive Overview**: This page appears to show per-drive details including registered students and round management. Connect to `GET /api/companies/{id}/`, `GET /api/drive-applications/?company={id}`, `GET /api/drive-rounds/?company={id}`.
 3. Navigation from Drive list → Drive Overview should pass company ID via route params or URL query.
 
 **Backend changes required:**
+
 1. Add query parameter filtering on `GET /api/companies/`: `?search=`, `?registration_status=`, `?drive_completed=`, `?year=`.
 2. Add ordering param: `?ordering=date`.
 
@@ -890,6 +912,7 @@ flowchart TD
 **Scope:** All CC and DC components.
 
 **Frontend changes required:**
+
 1. **CC Overview**: Build using a combination of `GET /api/drive-applications/` (filtered), `GET /api/companies/`, and student stats.
 2. **CC Student Details**: Replace hardcoded array with `GET /api/students/?college={collegeId}` — the admin student endpoint already supports college filtering.
 3. **CC Company**: Replace hardcoded data with `GET /api/companies/`.
@@ -903,6 +926,7 @@ flowchart TD
 11. All settings pages: wire to user profile endpoints.
 
 **Backend changes required:**
+
 1. Extend `IsAdminOrStaff` permission on `AdminStudentViewSet` to also allow CC and DC to list students scoped to their college/department.
 2. Alternatively, create a dedicated `StaffStudentViewSet` or add a staff action to `AdminStudentViewSet`.
 3. Add `GET /api/staff/me/` endpoint returning the authenticated staff member's college/department info (needed by CC/DC to know their own scope).
@@ -922,6 +946,7 @@ flowchart TD
 **Scope:** Volunteer Overview, Company view, Calendar, History, Settings.
 
 **Frontend changes required:**
+
 1. **Overview**: Verify `fetchVolunteerProfile()` data maps correctly to all UI elements (drive details, applicant list).
 2. **Company view**: Verify same.
 3. **History**: Determine what "history" means for a volunteer — previous drives assigned? Needs design clarification. If showing completed drives, build from volunteer's assigned company data.
@@ -929,6 +954,7 @@ flowchart TD
 5. **Settings**: Wire to a volunteer profile update endpoint.
 
 **Backend changes required:**
+
 1. Add `PATCH /api/volunteer/me/` endpoint for volunteer to update their own profile (name, phone, password).
 
 **Database changes required:** None.
@@ -942,12 +968,14 @@ flowchart TD
 **Scope:** New admin pages for college/department management.
 
 **Frontend changes required:**
+
 1. Add two new admin routes: `/admindashboard/colleges` and `/admindashboard/departments`.
 2. Build college CRUD UI (list + create + edit + delete).
 3. Build department CRUD UI (list + create + edit + delete, filtered by college).
 4. Add "Colleges" link to admin sidebar.
 
 **Backend changes required:**
+
 1. Upgrade `CollegeViewSet` from `ReadOnlyModelViewSet` to `ModelViewSet` with `IsAdmin` permission for write operations.
 2. Upgrade `DepartmentViewSet` similarly.
 3. Add serializers with CREATE/UPDATE validation (unique code, college-dept relationship).
@@ -963,11 +991,13 @@ flowchart TD
 **Scope:** Settings pages across all five dashboards.
 
 **Frontend changes required:**
+
 1. All settings pages: wire "Save Profile" and "Change Password" buttons to backend.
 2. Admin settings: update admin's own User record.
 3. Display actual logged-in user's name and email in admin sidebar top-bar.
 
 **Backend changes required:**
+
 1. Create `GET/PATCH /api/auth/me/` endpoint (or `auth/profile/`): returns and updates the authenticated user's own profile (name, email, phone, profile image).
 2. Create `POST /api/auth/change-password/` endpoint: validates old password, sets new password.
 3. For student profile image: integrate into `StudentProfileCompleteView` or create a dedicated upload endpoint.
@@ -983,11 +1013,13 @@ flowchart TD
 **Scope:** `StudentDashboard/Feedback.jsx`, `ResumeBuilder/*`, `StudentDashboard/Overview.jsx`
 
 **Frontend changes required:**
+
 1. **Feedback**: After user submits, call `POST /api/feedback/` with company ID, rating, and form data.
 2. **Resume Builder**: On save, call `POST /api/resumes/` with the resume JSON payload. On load, call `GET /api/resumes/` to restore saved data.
 3. **Student Overview**: Build stats panel from real API data (applied drives, placed status, offer letters count).
 
 **Backend changes required:**
+
 1. Create `Feedback` model: `student` FK, `company` FK (or company name), `rating` (int 1–5), `rounds_info`, `additional_comments`, timestamps.
 2. Create `FeedbackViewSet` with `IsStudent` permission: list own feedback, create new.
 3. Create `Resume` model: `student` FK (OneToOne), `resume_data` JSON field, `template_name`, timestamps.
@@ -1003,6 +1035,7 @@ flowchart TD
 **Objective:** Harden all security gaps before production deployment.
 
 **Frontend changes required:**
+
 1. Remove all hardcoded `http://127.0.0.1:8000` URLs — use env variable exclusively.
 2. Move all Google Font imports to `index.html` or `index.css` (remove `document.createElement` anti-pattern).
 3. Add global error boundary.
@@ -1010,6 +1043,7 @@ flowchart TD
 5. Ensure session expiry redirects to `/login` gracefully.
 
 **Backend changes required:**
+
 1. Add `django-ratelimit` or `django-axes` for login rate limiting.
 2. Add `WhiteNoise` or nginx static file serving for production.
 3. Set `ALLOWED_HOSTS` correctly for production.
@@ -1019,6 +1053,7 @@ flowchart TD
 7. Configure proper `LOGGING` with structured log output.
 
 **Database changes required:**
+
 1. Add indexes for common query patterns (company registration status + date, student college+dept+year).
 2. Review and add `VACUUM ANALYZE` to deployment checklist for PostgreSQL.
 
@@ -1029,6 +1064,7 @@ flowchart TD
 **Objective:** Ensure the application performs well under load.
 
 **Backend changes required:**
+
 1. Add `PageNumberPagination` to all list endpoints: companies, students, staff, volunteers, drive applications.
 2. Refactor `NotificationViewSet.get_queryset()` Python loop into a database query using `Q` objects with JSON field lookups or a dedicated filter method.
 3. Refactor `NotificationCreateSerializer.create()` fan-out loop into a database-side batch approach for large student populations.
@@ -1036,6 +1072,7 @@ flowchart TD
 5. Consider caching `GET /api/admin/overview-stats/` with a short TTL.
 
 **Frontend changes required:**
+
 1. Add `React.lazy()` + `Suspense` for all dashboard route chunks.
 2. Memoize expensive computations (already partially done with `useMemo`).
 3. Add debounced search inputs where missing.
@@ -1047,11 +1084,11 @@ flowchart TD
 
 ### Unit Testing
 
-| Layer | Framework | Coverage Targets |
-|---|---|---|
+| Layer               | Framework                           | Coverage Targets                                              |
+| ------------------- | ----------------------------------- | ------------------------------------------------------------- |
 | Backend serializers | Django `TestCase` / `pytest-django` | Validation rules, `create`/`update` methods, permission logic |
-| Backend views | DRF `APIClient` | Each endpoint: 200/201/400/401/403/404 responses |
-| Frontend utilities | Vitest | `companyToApi()`, `companyFromApi()`, `mapDriveApplication()` |
+| Backend views       | DRF `APIClient`                     | Each endpoint: 200/201/400/401/403/404 responses              |
+| Frontend utilities  | Vitest                              | `companyToApi()`, `companyFromApi()`, `mapDriveApplication()` |
 
 ### API Testing
 
@@ -1080,19 +1117,20 @@ flowchart TD
 
 For each role, test: access to own dashboard (200), access to another role's dashboard (403), access to unauthenticated endpoint (401).
 
-| Role | Should Access | Should Not Access |
-|---|---|---|
-| admin | `/api/students/`, `/api/staff/`, `/api/companies/` | `/api/internships/` (IsStudent) |
-| student | `/api/internships/`, `/api/offer-letters/`, `/api/student/company-drives/` | `/api/students/` (IsAdmin), `/api/staff/` |
-| college_coordinator | `/api/drive-applications/` (read-only, own college) | `/api/drive-applications/{id}/decision/` |
-| department_coordinator | `/api/drive-applications/` (read-only, own dept) | Anything requiring IsAdmin |
-| volunteer | `/api/volunteer/me/`, `/api/notifications/` (own) | `/api/companies/` write operations |
+| Role                   | Should Access                                                              | Should Not Access                         |
+| ---------------------- | -------------------------------------------------------------------------- | ----------------------------------------- |
+| admin                  | `/api/students/`, `/api/staff/`, `/api/companies/`                         | `/api/internships/` (IsStudent)           |
+| student                | `/api/internships/`, `/api/offer-letters/`, `/api/student/company-drives/` | `/api/students/` (IsAdmin), `/api/staff/` |
+| college_coordinator    | `/api/drive-applications/` (read-only, own college)                        | `/api/drive-applications/{id}/decision/`  |
+| department_coordinator | `/api/drive-applications/` (read-only, own dept)                           | Anything requiring IsAdmin                |
+| volunteer              | `/api/volunteer/me/`, `/api/notifications/` (own)                          | `/api/companies/` write operations        |
 
 ### End-to-End Testing
 
 Recommended framework: Playwright or Cypress.
 
 Minimum E2E scenarios:
+
 1. Admin creates student → student logs in → completes profile → accesses dashboard
 2. Admin creates company drive → student sees drive → student applies → admin records results
 3. Admin broadcasts notification → student sees and reads it
@@ -1115,6 +1153,7 @@ Minimum E2E scenarios:
 ## 10. Final Completion Checklist
 
 ### Authentication and Authorization
+
 - [ ] JWT login functional for all five roles
 - [ ] Token refresh interceptor implemented
 - [ ] Logout blacklists refresh token
@@ -1124,6 +1163,7 @@ Minimum E2E scenarios:
 - [ ] Forgot password flow implemented
 
 ### Admin Dashboard
+
 - [ ] Overview shows real stats (companies, students, staff, placements)
 - [ ] Top-bar shows logged-in user's real name and email
 - [ ] Company Details CRUD fully functional
@@ -1140,6 +1180,7 @@ Minimum E2E scenarios:
 - [ ] College/Department management pages exist and work
 
 ### College Coordinator Dashboard
+
 - [ ] Overview shows real stats
 - [ ] Student Details shows real students (scoped to CC's college)
 - [ ] Company list shows real drives
@@ -1149,6 +1190,7 @@ Minimum E2E scenarios:
 - [ ] Settings saves profile
 
 ### Department Coordinator Dashboard
+
 - [ ] Overview shows real stats
 - [ ] Student Details shows real students (scoped to DC's department)
 - [ ] Company list shows real drives
@@ -1159,6 +1201,7 @@ Minimum E2E scenarios:
 - [ ] Settings saves profile
 
 ### Student Dashboard
+
 - [ ] Overview shows real stats (internship count, cert count, project count, applied drives, offer letters)
 - [ ] Company Registration lists eligible drives, apply button works
 - [ ] Offer Letters CRUD with file upload works
@@ -1173,6 +1216,7 @@ Minimum E2E scenarios:
 - [ ] First-time login wizard completes and sets `is_verified = true`
 
 ### Volunteer Dashboard
+
 - [ ] Overview shows real assigned drive info and applicant list
 - [ ] Company page shows real assigned drive details
 - [ ] History shows past activities
@@ -1181,6 +1225,7 @@ Minimum E2E scenarios:
 - [ ] Notifications functional
 
 ### Backend
+
 - [ ] No empty view/serializer files
 - [ ] All student API files use `apiClient` (no raw `axios`)
 - [ ] All hardcoded base URLs removed
@@ -1199,6 +1244,7 @@ Minimum E2E scenarios:
 - [ ] Rate limiting on login
 
 ### Security
+
 - [ ] `.env` in `.gitignore` and not committed
 - [ ] Cloudinary and DB credentials rotated
 - [ ] `DJANGO_SECRET_KEY` validated in production
@@ -1208,6 +1254,7 @@ Minimum E2E scenarios:
 - [ ] IDOR tested on all student-scoped endpoints
 
 ### Performance
+
 - [ ] Pagination implemented on all list endpoints
 - [ ] `React.lazy()` applied to all dashboard route chunks
 - [ ] No N+1 query issues in heavily used endpoints
@@ -1215,6 +1262,6 @@ Minimum E2E scenarios:
 
 ---
 
-*End of Audit Document*  
-*Total pages in codebase reviewed: 70+ source files across frontend and backend*  
-*Implementation phases above are ordered by dependency — do not begin a phase until all prerequisites are confirmed complete.*
+_End of Audit Document_  
+_Total pages in codebase reviewed: 70+ source files across frontend and backend_  
+_Implementation phases above are ordered by dependency — do not begin a phase until all prerequisites are confirmed complete._
