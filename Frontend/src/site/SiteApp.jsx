@@ -12,6 +12,7 @@ const Guide = lazy(() => import("./pages/Guide"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const Login = lazy(() => import("./pages/Login"));
+const Signup = lazy(() => import("./pages/Signup"));
 const NotFound = lazy(() => import("./pages/NotFound"));
 
 /** Addresses from the previous site, kept alive for bookmarks and shared links. */
@@ -42,6 +43,7 @@ export default function SiteApp() {
       </Route>
       <Route element={<SiteLayout bare />}>
         <Route path="login" element={<Login />} />
+        <Route path="signup" element={<Signup />} />
       </Route>
       {Object.entries(MOVED).map(([from, to]) => (
         <Route key={from} path={from} element={<Navigate to={to} replace />} />

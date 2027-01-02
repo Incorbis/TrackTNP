@@ -17,7 +17,7 @@ import "../styles/components.css";
 import "../styles/shell.css";
 import "../styles/art.css";
 
-/** Frame for every public page. `bare` drops the footer for the login screen. */
+/** Frame for every public page. `bare` drops the footer for the sign-in and sign-up screens. */
 export default function SiteLayout({ bare = false }) {
   const { pathname, hash } = useLocation();
   const main = useRef(null);

@@ -4,13 +4,19 @@
 .site .login form { display: grid; gap: 1.25rem; margin-top: 2.25rem; }
 .site .login__pw { position: relative; }
 .site .login__pw input { padding-right: 3.5rem; }
-.site .login__pw button { position: absolute; right: 0.3rem; bottom: 0.25rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--r-s); color: var(--muted); }
+.site .login__pw button { position: absolute; right: 0.3rem; top: 2.15rem; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: var(--r-s); color: var(--muted); }
 .site .login__pw button:hover { color: var(--blue-deep); }
 .site .login__pw svg { width: 1.3rem; height: 1.3rem; }
 .site .login__keep { display: inline-flex; align-items: center; gap: 0.65rem; min-height: 2.75rem; font-weight: var(--w-medium); cursor: pointer; justify-self: start; }
 .site .login__keep input { width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--blue-deep); }
 .site .login__error { padding: 0.85rem 1rem; border-radius: var(--r-s); background: var(--no-bg); color: var(--no); font-weight: var(--w-strong); line-height: 1.4; }
+.site .login__note { margin-top: 1.5rem; padding: 0.85rem 1rem; border-radius: var(--r-s); background: var(--sky); font-weight: var(--w-medium); line-height: 1.4; }
 .site .login__help { margin-top: 1.5rem; }
+.site .login__help + .login__help { margin-top: 0.75rem; }
+.site .signup__paths { display: grid; gap: 1.1rem; margin: 2rem 0; }
+.site .signup__paths > div { padding-left: 1rem; border-left: 3px solid var(--blue); }
+.site .signup__paths dt { font-weight: var(--w-strong); }
+.site .signup__paths dd { margin: 0.2rem 0 0; color: var(--muted); line-height: 1.5; }
 .site .login__help a { font-weight: var(--w-strong); color: var(--blue-deep); text-decoration: underline; text-underline-offset: 3px; }
 .site .login__art { display: none; }
 @media (min-width: 1024px) {

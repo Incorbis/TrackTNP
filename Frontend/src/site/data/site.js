@@ -25,3 +25,9 @@ export const DASHBOARD_BY_ROLE = {
   college_coordinator: "/collegecoordinatordashboard",
   admin: "/admindashboard",
 };
+
+/** Where a signed-in user belongs. Students finish their profile before they reach the dashboard. */
+export function homeFor(user) {
+  if (user.role === "student" && !user.is_verified) return "/firstlogin";
+  return DASHBOARD_BY_ROLE[user.role] || "/";
+}

@@ -1,43 +1,73 @@
-import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, Navigate } from "react-router-dom";
 import { motion as Motion } from "motion/react";
 import { Eye, EyeOff } from "lucide-react";
-import { apiClient } from "../../Utils/api/client";
+import { apiClient, SESSION_EXPIRED_KEY } from "../../Utils/api/client";
 import { useAuth } from "../../Utils/context/AuthContext";
 import IsoAscent from "../art/IsoAscent";
 import Button from "../ui/Button";
 import Field from "../ui/Field";
-import { DASHBOARD_BY_ROLE } from "../data/site";
+import { homeFor } from "../data/site";
 import usePageMeta from "../data/usePageMeta";
 import "../styles/login.css";
 
+function validate({ email, password }) {
+  const errors = {};
+  if (!email.trim()) errors.email = "Enter your email address.";
+  else if (!/^\S+@\S+\.\S+$/.test(email.trim())) errors.email = "Enter a full email address, like name@college.edu.";
+  if (!password) errors.password = "Enter your password.";
+  return errors;
+}
+
 function messageFor(error) {
-  if (error.response?.data?.detail) return error.response.data.detail;
+  const detail = error.response?.data?.detail;
+  if (typeof detail === "string" && error.response.status < 500) return detail;
   if (error.response) return "Sign-in failed because of a server problem. Try again in a few minutes.";
   return "TrackTNP could not be reached. Check your connection and try again.";
 }
 
 export default function Login() {
   usePageMeta("Sign in", "Sign in to your TrackTNP dashboard.");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [form, setForm] = useState({ email: "", password: "" });
+  const [errors, setErrors] = useState({});
   const [remember, setRemember] = useState(false);
   const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const navigate = useNavigate();
-  const { login } = useAuth();
+  const [expired] = useState(() => sessionStorage.getItem(SESSION_EXPIRED_KEY) === "true");
+  const { user, login } = useAuth();
+
+  useEffect(() => sessionStorage.removeItem(SESSION_EXPIRED_KEY), []);
+
+  // Covers a fresh sign-in and anyone who opens this page already signed in.
+  if (user) return <Navigate to={homeFor(user)} replace />;
+
+  const bind = (name) => ({
+    name,
+    value: form[name],
+    error: errors[name],
+    required: true,
+    onChange: (event) => {
+      setForm((prev) => ({ ...prev, [name]: event.target.value }));
+      setErrors((prev) => ({ ...prev, [name]: undefined }));
+    },
+  });
 
   const submit = async (event) => {
     event.preventDefault();
+    if (busy) return;
     setError("");
+    const found = validate(form);
+    setErrors(found);
+    const first = Object.keys(found)[0];
+    if (first) {
+      event.currentTarget.elements[first]?.focus();
+      return;
+    }
     setBusy(true);
     try {
-      const { data } = await apiClient.post("/auth/login/", { email, password });
+      const { data } = await apiClient.post("/auth/login/", { email: form.email.trim(), password: form.password });
       login(data, remember);
-      // Students finish their profile before they reach the dashboard.
-      if (data.user.role === "student" && !data.user.is_verified) navigate("/firstlogin");
-      else navigate(DASHBOARD_BY_ROLE[data.user.role] || "/");
     } catch (err) {
       setError(messageFor(err));
       setBusy(false);
@@ -50,10 +80,11 @@ export default function Login() {
         <Motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: [0.2, 0.8, 0.2, 1] }}>
           <h1 className="display">Welcome back</h1>
           <p className="lead">One sign-in for every role. We&rsquo;ll take you to the right dashboard.</p>
-          <form onSubmit={submit}>
-            <Field label="Email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          {expired && !error && <p className="login__note" role="status">Your session has expired. Sign in again to continue.</p>}
+          <form onSubmit={submit} noValidate>
+            <Field label="Email" type="email" autoComplete="email" {...bind("email")} />
             <div className="login__pw">
-              <Field label="Password" type={visible ? "text" : "password"} autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              <Field label="Password" type={visible ? "text" : "password"} autoComplete="current-password" {...bind("password")} />
               <button type="button" aria-label={visible ? "Hide password" : "Show password"} onClick={() => setVisible(!visible)}>
                 {visible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
               </button>
@@ -62,7 +93,8 @@ export default function Login() {
             <div role="alert">{error && <p className="login__error">{error}</p>}</div>
             <Button type="submit" disabled={busy} arrow={!busy}>{busy ? "Signing in" : "Sign in"}</Button>
           </form>
-          <p className="small muted login__help">Accounts and password changes are handled by your placement cell or administrator. <Link to="/resources">Get help</Link></p>
+          <p className="login__help">New to TrackTNP? <Link to="/signup">Get started</Link></p>
+          <p className="small muted login__help">Forgot your password? It can&rsquo;t be reset here yet. Ask your placement cell or administrator to set a new one. <Link to="/resources#faq">Get help</Link></p>
         </Motion.div>
       </div>
       <div className="login__art"><IsoAscent delay={0.1} /></div>

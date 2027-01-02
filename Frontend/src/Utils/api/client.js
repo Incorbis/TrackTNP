@@ -14,6 +14,8 @@ import axios from "axios";
 export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api";
 
+export const SESSION_EXPIRED_KEY = "sessionExpired";
+
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   headers: { "Content-Type": "application/json" },
@@ -44,12 +46,24 @@ function clearSession() {
   );
 }
 
+/** Drop the dead session and let the sign-in page explain why. */
+function expireSession() {
+  clearSession();
+  sessionStorage.setItem(SESSION_EXPIRED_KEY, "true");
+  window.location.replace("/login");
+}
+
 // ── request interceptor ───────────────────────────────────────────────────────
 
 apiClient.interceptors.request.use((config) => {
-  // Don't attach a token to the login endpoint itself
+  // These endpoints don't need an access token, and the API answers 401 if an
+  // expired one is attached. On logout that would leave the refresh token valid.
   const path = (config.url || "").split("?")[0].replace(/\/+$/, "");
-  if (path.endsWith("/auth/login") || path.endsWith("/auth/refresh")) {
+  if (
+    path.endsWith("/auth/login") ||
+    path.endsWith("/auth/refresh") ||
+    path.endsWith("/auth/logout")
+  ) {
     return config;
   }
 
@@ -86,8 +100,7 @@ apiClient.interceptors.response.use(
 
     const refreshToken = getToken("refreshToken");
     if (!refreshToken) {
-      clearSession();
-      window.location.replace("/login");
+      expireSession();
       return Promise.reject(error);
     }
 
@@ -102,10 +115,12 @@ apiClient.interceptors.response.use(
           }
           return res.data.access;
         })
-        .catch(() => {
-          clearSession();
-          window.location.replace("/login");
-          return Promise.reject(new Error("Session expired"));
+        .catch((refreshError) => {
+          // Only a rejected token ends the session. An outage or a server error
+          // leaves it in place so the next request can try again.
+          const refreshStatus = refreshError.response?.status;
+          if (refreshStatus >= 400 && refreshStatus < 500) expireSession();
+          return Promise.reject(refreshError);
         })
         .finally(() => {
           _refreshPromise = null;
