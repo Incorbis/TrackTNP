@@ -4,7 +4,7 @@ import { AnimatePresence, motion as Motion } from "motion/react";
 import { useAuth } from "../../Utils/context/AuthContext";
 import logo from "../../assets/LightLogo.png";
 import Button from "../ui/Button";
-import { DASHBOARD_BY_ROLE, NAV } from "../data/site";
+import { DASHBOARD_BY_ROLE, homeFor, NAV } from "../data/site";
 
 export default function Navbar() {
   const { pathname } = useLocation();
@@ -42,8 +42,7 @@ export default function Navbar() {
     };
   }, [open]);
 
-  const dashboard = user && DASHBOARD_BY_ROLE[user.role];
-  const account = dashboard ? { to: dashboard, label: "Open dashboard" } : { to: "/login", label: "Sign in" };
+  const signedIn = Boolean(user && DASHBOARD_BY_ROLE[user.role]);
   const current = NAV.find((n) => pathname.startsWith(n.to))?.to;
   const pillOn = hovered ?? current;
 
@@ -67,7 +66,12 @@ export default function Navbar() {
           </nav>
           <div className="nav__end">
             <span className="nav__contact"><Button to="/contact" variant="quiet" small>Contact</Button></span>
-            <Button to={account.to} small>{account.label}</Button>
+            {signedIn ? <Button to={homeFor(user)} small>Open dashboard</Button> : (
+              <>
+                <Button to="/login" variant="quiet" small>Sign in</Button>
+                <span className="nav__start"><Button to="/signup" small>Get started</Button></span>
+              </>
+            )}
             <button
               ref={toggle} type="button" className="nav__toggle"
               aria-label={open ? "Close menu" : "Open menu"} aria-expanded={open} aria-controls="site-menu"
@@ -90,7 +94,12 @@ export default function Navbar() {
                 <NavLink key={item.to} to={item.to}>{item.label}</NavLink>
               ))}
             </nav>
-            <Button to={account.to} arrow>{account.label}</Button>
+            {signedIn ? <Button to={homeFor(user)} arrow>Open dashboard</Button> : (
+              <div className="menu__account">
+                <Button to="/signup" arrow>Get started</Button>
+                <Button to="/login" variant="quiet">Sign in</Button>
+              </div>
+            )}
           </Motion.div>
         )}
       </AnimatePresence>
