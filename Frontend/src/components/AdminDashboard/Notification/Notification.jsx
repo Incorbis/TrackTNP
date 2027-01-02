@@ -185,7 +185,7 @@ const NotificationAdmin = () => {
     });
 
   // Notification Form State
-  const emptyForm = { title: "", message: "", notificationType: "general", targetColleges: [], targetDepartments: [], targetYears: [] };
+  const emptyForm = { title: "", message: "", notificationType: "general", targetColleges: [], targetDepartments: [], targetYears: [], notifyStudents: true, notifyVolunteers: true, notifyCoordinators: true };
   const [notificationForm, setNotificationForm] = useState(emptyForm);
 
   // ── Themes ──────────────────────────────────────────────────────────────────
@@ -348,6 +348,14 @@ const NotificationAdmin = () => {
     if (!message) errors.message = "Message is required.";
     else if (message.length < 10) errors.message = "Message must be at least 10 characters.";
 
+    if (
+      !notificationForm.notifyStudents &&
+      !notificationForm.notifyVolunteers &&
+      !notificationForm.notifyCoordinators
+    ) {
+      errors.audience = "Select at least one recipient group (students, volunteers, or coordinators).";
+    }
+
     return errors;
   };
 
@@ -386,6 +394,9 @@ const NotificationAdmin = () => {
         targetColleges: notificationForm.targetColleges,
         targetDepartments: notificationForm.targetDepartments,
         targetYears: notificationForm.targetYears,
+        notifyStudents: notificationForm.notifyStudents,
+        notifyVolunteers: notificationForm.notifyVolunteers,
+        notifyCoordinators: notificationForm.notifyCoordinators,
       });
       setNotifications(prev => [created, ...prev]);
       handleCloseCreateModal();
@@ -656,6 +667,37 @@ const NotificationAdmin = () => {
                   {optionsError}
                 </p>
               )}
+              {/* Recipients — students and/or volunteers */}
+              <div className="space-y-1.5">
+                <label className={`block text-sm font-semibold ${t.textPrimary}`}>
+                  Send To
+                </label>
+                <div className={`flex flex-wrap gap-4 p-3 border ${fieldErrors.audience ? t.inputErrorBorder : t.inputBorder} rounded-xl ${t.inputBg}`}>
+                  {[
+                    { key: "notifyStudents", label: "Students" },
+                    { key: "notifyVolunteers", label: "Volunteers" },
+                    { key: "notifyCoordinators", label: "Coordinators" },
+                  ].map(({ key, label }) => (
+                    <label
+                      key={key}
+                      className={`inline-flex items-center gap-2 cursor-pointer text-sm font-medium ${t.textPrimary}`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={notificationForm[key]}
+                        onChange={(e) => {
+                          setNotificationForm((prev) => ({ ...prev, [key]: e.target.checked }));
+                          clearFieldError("audience");
+                        }}
+                        className="w-4 h-4 accent-blue-600 cursor-pointer"
+                      />
+                      {label}
+                    </label>
+                  ))}
+                </div>
+                <FieldError error={fieldErrors.audience} errorText={t.errorText} />
+              </div>
+
               <CheckboxGroup label="Colleges" name="targetColleges" options={collegeOptions} selected={notificationForm.targetColleges} onChange={setTargetField} t={t} loading={optionsLoading} />
               <CheckboxGroup label="Departments" name="targetDepartments" options={departmentOptions} selected={notificationForm.targetDepartments} onChange={setTargetField} t={t} loading={departmentsLoading} />
               <CheckboxGroup label="Years" name="targetYears" options={yearOptions} selected={notificationForm.targetYears} onChange={setTargetField} t={t} loading={optionsLoading} />

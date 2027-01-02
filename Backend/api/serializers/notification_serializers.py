@@ -9,6 +9,9 @@ class NotificationListSerializer(serializers.ModelSerializer):
     targetColleges = serializers.JSONField(source="target_colleges")
     targetDepartments = serializers.JSONField(source="target_departments")
     targetYears = serializers.JSONField(source="target_years")
+    notifyStudents = serializers.BooleanField(source="notify_students", read_only=True)
+    notifyVolunteers = serializers.BooleanField(source="notify_volunteers", read_only=True)
+    notifyCoordinators = serializers.BooleanField(source="notify_coordinators", read_only=True)
     createdAt = serializers.DateTimeField(source="created_at", read_only=True)
 
     createdBy = serializers.SerializerMethodField()
@@ -26,6 +29,9 @@ class NotificationListSerializer(serializers.ModelSerializer):
             "targetColleges",
             "targetDepartments",
             "targetYears",
+            "notifyStudents",
+            "notifyVolunteers",
+            "notifyCoordinators",
             "createdBy",
             "createdAt",
             "isRead",
@@ -91,6 +97,24 @@ class NotificationCreateSerializer(serializers.ModelSerializer):
         default=list
     )
 
+    notifyStudents = serializers.BooleanField(
+        source="notify_students",
+        required=False,
+        default=True,
+    )
+
+    notifyVolunteers = serializers.BooleanField(
+        source="notify_volunteers",
+        required=False,
+        default=True,
+    )
+
+    notifyCoordinators = serializers.BooleanField(
+        source="notify_coordinators",
+        required=False,
+        default=True,
+    )
+
     class Meta:
         model = Notification
         fields = [
@@ -101,6 +125,9 @@ class NotificationCreateSerializer(serializers.ModelSerializer):
             "targetColleges",
             "targetDepartments",
             "targetYears",
+            "notifyStudents",
+            "notifyVolunteers",
+            "notifyCoordinators",
         ]
 
     def validate_title(self, value):
@@ -129,6 +156,23 @@ class NotificationCreateSerializer(serializers.ModelSerializer):
         return value
 
     def validate(self, attrs):
+        notify_students = attrs.get(
+            "notify_students",
+            getattr(self.instance, "notify_students", True),
+        )
+        notify_volunteers = attrs.get(
+            "notify_volunteers",
+            getattr(self.instance, "notify_volunteers", True),
+        )
+        notify_coordinators = attrs.get(
+            "notify_coordinators",
+            getattr(self.instance, "notify_coordinators", True),
+        )
+        if not (notify_students or notify_volunteers or notify_coordinators):
+            raise serializers.ValidationError(
+                "Select at least one recipient group (students, volunteers, or coordinators)."
+            )
+
         request = self.context.get("request")
         user = getattr(request, "user", None)
         role = getattr(user, "role", None)

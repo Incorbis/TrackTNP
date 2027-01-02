@@ -8,7 +8,7 @@ from api.permissions import IsAdmin
 
 
 class VolunteerViewSet(viewsets.ModelViewSet):
-    queryset = Volunteer.objects.all()
+    queryset = Volunteer.objects.select_related("user", "college").all()
     serializer_class = VolunteerSerializer
     permission_classes = [IsAdmin]
 

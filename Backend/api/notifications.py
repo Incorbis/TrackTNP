@@ -53,6 +53,9 @@ def _student_matches_targets(
 
 
 def get_matching_student_user_ids(notification):
+    if not getattr(notification, "notify_students", True):
+        return set()
+
     target_colleges = _normalize_targets(notification.target_colleges)
     target_departments = _normalize_targets(notification.target_departments)
     target_years = _normalize_targets(notification.target_years)
@@ -88,6 +91,9 @@ def get_matching_coordinator_user_ids(notification):
     - Year targets are ignored for all coordinator roles (coordinators
       don't have a year; year-targeting is a student concept).
     """
+    if not getattr(notification, "notify_coordinators", True):
+        return set()
+
     target_colleges = _normalize_targets(notification.target_colleges)
     target_departments = _normalize_targets(notification.target_departments)
 
@@ -146,22 +152,58 @@ def get_matching_coordinator_user_ids(notification):
     return user_ids
 
 
-def get_matching_recipient_user_ids(notification):
-    user_ids = get_matching_student_user_ids(notification)
-    user_ids.update(get_matching_coordinator_user_ids(notification))
+def get_matching_volunteer_user_ids(notification):
+    """Volunteers that should receive this notification.
+
+    Rules:
+    1. All targets empty -> "everyone" -> all volunteers
+    2. target_colleges non-empty -> volunteers whose Volunteer.college
+       matches any value (id/name/code). Department and year targets are
+       ignored for volunteers (they have neither).
+    3. Only department/year targets set (no college) -> no volunteers
+    """
+    if not getattr(notification, "notify_volunteers", True):
+        return set()
 
     target_colleges = _normalize_targets(notification.target_colleges)
     target_departments = _normalize_targets(notification.target_departments)
     target_years = _normalize_targets(notification.target_years)
 
     if not target_colleges and not target_departments and not target_years:
-        user_ids.update(
+        return set(
             Volunteer.objects.exclude(user_id=None).values_list(
                 "user_id",
                 flat=True,
             )
         )
 
+    if not target_colleges:
+        return set()
+
+    user_ids = set()
+    volunteers = (
+        Volunteer.objects.select_related("college")
+        .exclude(user_id=None)
+        .exclude(college_id=None)
+    )
+    for volunteer in volunteers:
+        college = volunteer.college
+        college_values = {
+            _normalize_value(volunteer.college_id),
+            _normalize_value(college.name),
+            _normalize_value(getattr(college, "code", "")),
+        } - {""}
+
+        if target_colleges & college_values:
+            user_ids.add(volunteer.user_id)
+
+    return user_ids
+
+
+def get_matching_recipient_user_ids(notification):
+    user_ids = get_matching_student_user_ids(notification)
+    user_ids.update(get_matching_coordinator_user_ids(notification))
+    user_ids.update(get_matching_volunteer_user_ids(notification))
     return user_ids
 
 

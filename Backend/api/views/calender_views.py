@@ -1,7 +1,7 @@
 from rest_framework import viewsets
 from rest_framework.permissions import BasePermission, SAFE_METHODS
 
-from api.models import CalendarEvent, Staff, Student
+from api.models import CalendarEvent, Staff, Student, Volunteer
 from api.serializers import CalendarEventSerializer
 from api.permissions import IsCalendarReader
 
@@ -94,6 +94,35 @@ def _coordinator_matches_event(staff, event):
     return True
 
 
+def _volunteer_matches_event(volunteer, event):
+    """Volunteers have only a college (no department/year).
+
+    - All targets empty -> everyone -> matches all events
+    - target_colleges non-empty -> match volunteer.college (id/name/code)
+    - Only department/year targets -> no volunteers match
+    """
+    t_colleges = _normalize_targets(event.target_colleges)
+    t_depts = _normalize_targets(event.target_departments)
+    t_years = _normalize_targets(event.target_years)
+
+    if not t_colleges and not t_depts and not t_years:
+        return True
+    if not t_colleges:
+        return False
+
+    college = volunteer.college
+    if college is None:
+        return False
+
+    college_values = {
+        _normalize(volunteer.college_id),
+        _normalize(college.name),
+        _normalize(getattr(college, "code", "")),
+    } - {""}
+
+    return bool(t_colleges & college_values)
+
+
 class CanModifyCalendarEvent(BasePermission):
     """Coordinators may only edit or delete events they created."""
 
@@ -125,8 +154,8 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
         if user.is_staff or user.is_superuser or getattr(user, "role", None) == "admin":
             return queryset
 
-        # --- Students & volunteers: only matching events ---
-        if getattr(user, "role", None) in {"student", "volunteer"}:
+        # --- Students (and legacy volunteer Student rows): only matching events ---
+        if getattr(user, "role", None) == "student":
             try:
                 student = Student.objects.select_related(
                     "college", "department"
@@ -139,6 +168,31 @@ class CalendarEventViewSet(viewsets.ModelViewSet):
             # grow into the thousands.
             matching_ids = [
                 e.id for e in queryset if _student_matches_event(student, e)
+            ]
+            return queryset.filter(id__in=matching_ids)
+
+        # --- Volunteers: match by their own Volunteer.college profile ---
+        if getattr(user, "role", None) == "volunteer":
+            try:
+                student = Student.objects.select_related(
+                    "college", "department"
+                ).get(user=user)
+            except Student.DoesNotExist:
+                student = None
+            if student is not None:
+                matching_ids = [
+                    e.id for e in queryset if _student_matches_event(student, e)
+                ]
+                return queryset.filter(id__in=matching_ids)
+
+            volunteer = (
+                Volunteer.objects.select_related("college").filter(user=user).first()
+            )
+            if not volunteer:
+                return queryset.none()
+
+            matching_ids = [
+                e.id for e in queryset if _volunteer_matches_event(volunteer, e)
             ]
             return queryset.filter(id__in=matching_ids)
 

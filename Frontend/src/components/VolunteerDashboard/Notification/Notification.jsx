@@ -3,7 +3,7 @@ import { notificationsApi } from '../../../Utils/api/NotificationApi';
 import { Bell, Calendar, User, Users, UserCheck, CheckCircle } from 'lucide-react';
 import { useTheme } from '../../../Utils/context/ThemeContext'; // Adjust the path based on your structure
 
-export default function VolunteerNotifications({ userType = 'volunteer' }) {
+export default function VolunteerNotifications() {
   const { theme: themeMode } = useTheme();
   const isDarkTheme = themeMode === 'dark';
 
@@ -49,13 +49,15 @@ export default function VolunteerNotifications({ userType = 'volunteer' }) {
       .then(items => {
         if (!active) return;
         setNotifications(items.map(notification => {
-          const isBroadcast = !notification.targetColleges?.length
-            && !notification.targetDepartments?.length
-            && !notification.targetYears?.length;
+          const notifyStudents = notification.notifyStudents !== false;
+          const notifyVolunteers = notification.notifyVolunteers !== false;
+          let recipientType = 'both';
+          if (notifyVolunteers && !notifyStudents) recipientType = 'volunteers';
+          else if (notifyStudents && !notifyVolunteers) recipientType = 'students';
           return {
             ...notification,
             created_at: notification.createdAt,
-            recipient_type: isBroadcast ? 'both' : 'students',
+            recipient_type: recipientType,
           };
         }));
       })
@@ -71,14 +73,8 @@ export default function VolunteerNotifications({ userType = 'volunteer' }) {
     };
   }, []);
 
-  const filteredNotifications = notifications.filter(notification => {
-    if (userType === 'student') {
-      if (notification.recipient_type === 'volunteers') return false;
-    } else if (userType === 'volunteer') {
-      if (notification.recipient_type === 'students') return false;
-    }
-    return true;
-  });
+  // The backend already returns only notifications addressed to this user.
+  const filteredNotifications = notifications;
 
   const isRead = notification => notification.isRead || readNotifications.has(notification.id);
   const unreadCount = filteredNotifications.filter(n => !isRead(n)).length;

@@ -17,6 +17,7 @@ import {
 import { useTheme } from '../../../Utils/context/ThemeContext';
 import { useNavigate } from "react-router-dom";
 import { fetchVolunteerProfile } from "../../../Utils/api/volunteerApi";
+import { notificationsApi } from "../../../Utils/api/NotificationApi";
 
 // Add Urbanist font
 const style = document.createElement("style");
@@ -113,6 +114,7 @@ const VolunteerOverview = () => {
       };
 
   const [volunteerProfile, setVolunteerProfile] = useState(null);
+  const [notifications, setNotifications] = useState([]);
   const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
 
@@ -124,6 +126,24 @@ const VolunteerOverview = () => {
         if (active) setLoadError(error.response?.data?.detail || error.message || "Could not load your assigned drives.");
       })
       .finally(() => { if (active) setLoading(false); });
+    notificationsApi.list()
+      .then((items) => {
+        if (!active) return;
+        setNotifications((Array.isArray(items) ? items : []).slice(0, 5).map((n) => ({
+          id: n.id,
+          title: n.title,
+          message: n.message,
+          isRead: Boolean(n.isRead),
+          time: n.createdAt ? new Date(n.createdAt).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+            year: "numeric",
+          }) : "",
+        })));
+      })
+      .catch((error) => {
+        console.error("Failed to load notifications:", error);
+      });
     return () => { active = false; };
   }, []);
 
@@ -156,7 +176,7 @@ const VolunteerOverview = () => {
     totalRegistered: drive.total_registered,
     myRole: volunteerProfile.drive_name || "Assigned volunteer",
   }));
-  const recentNotifications = [];
+  const recentNotifications = notifications;
   const volunteerHistory = assignedDrives
     .filter((drive) => drive.drive_completed)
     .map((drive) => ({
@@ -178,6 +198,7 @@ const VolunteerOverview = () => {
       unreadNotifications: recentNotifications.filter((n) => !n.isRead).length,
     };
   }, [upcomingDrives, volunteerHistory, recentNotifications, assignedDrives]);
+
 
   const formatDate = (dateString) => {
     const date = new Date(dateString);
