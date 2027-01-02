@@ -28,11 +28,23 @@ def normalize_phone_number(value):
     return digits
 
 
+def normalize_mobile_number(value):
+    digits = normalize_phone_number(value)
+    local = digits[2:] if digits.startswith("91") and len(digits) == 12 else digits
+    if len(local) != 10 or local[0] not in "6789":
+        raise serializers.ValidationError(
+            "Enter a valid 10-digit mobile number starting with 6-9 (optional +91)."
+        )
+    return digits
+
+
 class VolunteerSerializer(serializers.ModelSerializer):
     # Fields pulled from the related User, not stored on Volunteer itself
-    first_name = serializers.CharField(write_only=True)
-    last_name = serializers.CharField(write_only=True)
-    email = serializers.EmailField(write_only=True)
+    first_name = serializers.CharField(write_only=True, max_length=150)
+    last_name = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, max_length=150
+    )
+    email = serializers.EmailField(write_only=True, max_length=254)
     phone_number = serializers.CharField(write_only=True)
     password = serializers.CharField(write_only=True, required=False)
 
@@ -45,6 +57,8 @@ class VolunteerSerializer(serializers.ModelSerializer):
 
     # Read-only display fields, sourced from the linked user
     volunteer_name = serializers.CharField(source='user.get_full_name', read_only=True)
+    user_first_name = serializers.CharField(source='user.first_name', read_only=True)
+    user_last_name = serializers.CharField(source='user.last_name', read_only=True)
     user_email = serializers.EmailField(source='user.email', read_only=True)
     user_phone_number = serializers.CharField(source='user.phone_number', read_only=True)
 
@@ -57,7 +71,8 @@ class VolunteerSerializer(serializers.ModelSerializer):
         fields = [
             'id',
             'first_name', 'last_name', 'email', 'phone_number', 'password',
-            'volunteer_name', 'user_email', 'user_phone_number',
+            'volunteer_name', 'user_first_name', 'user_last_name',
+            'user_email', 'user_phone_number',
             'college', 'college_name',
             'drive_ids', 'drives', 'drive', 'drive_name', 'drive_span_days',
             'is_profile_complete', 'created_at', 'updated_at',
@@ -91,7 +106,7 @@ class VolunteerSerializer(serializers.ModelSerializer):
         return validate_unique_user_email(value, current_user)
 
     def validate_phone_number(self, value):
-        return normalize_phone_number(value)
+        return normalize_mobile_number(value)
 
     def _validated_active_drives(self, drive_ids):
         from api.models import Company
@@ -113,7 +128,7 @@ class VolunteerSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         if self.instance is None:
-            for field in ('first_name', 'last_name', 'email', 'phone_number'):
+            for field in ('first_name', 'email', 'phone_number'):
                 if not attrs.get(field):
                     raise serializers.ValidationError(
                         {field: 'This field is required when creating a volunteer.'}
@@ -128,7 +143,7 @@ class VolunteerSerializer(serializers.ModelSerializer):
     @transaction.atomic
     def create(self, validated_data):
         first_name = validated_data.pop('first_name')
-        last_name = validated_data.pop('last_name')
+        last_name = validated_data.pop('last_name', '')
         email = validated_data.pop('email')
         phone_number = validated_data.pop('phone_number')
         password = validated_data.pop('password', None)

@@ -30,11 +30,15 @@ const VolunteerManager = () => {
   const [editingId, setEditingId] = useState(null);
   const { theme } = useTheme();
   const [formData, setFormData] = useState({
-    volunteerName: "",
+    firstName: "",
+    lastName: "",
     email: "",
     phone: "",
     collegeId: "",
   });
+  const [formError, setFormError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [saving, setSaving] = useState(false);
   const [colleges, setColleges] = useState([]);
 
   // Read-only drive context shown inside the View/Edit modal; assignment
@@ -61,9 +65,18 @@ const VolunteerManager = () => {
     const drives = Array.isArray(v.drives) ? v.drives : [];
     const firstDrive = drives[0] || null;
     const driveNames = drives.map((d) => d.company_name).filter(Boolean);
+    const [fallbackFirst = "", ...fallbackRest] = (v.volunteer_name || "")
+      .trim()
+      .split(/\s+/);
     return {
       id: v.id,
       volunteerName: v.volunteer_name || "",
+      firstName:
+        v.user_first_name !== undefined ? v.user_first_name : fallbackFirst,
+      lastName:
+        v.user_last_name !== undefined
+          ? v.user_last_name
+          : fallbackRest.join(" "),
       email: v.user_email || "",
       phone: v.user_phone_number || "",
       collegeId: v.college ?? "",
@@ -85,15 +98,86 @@ const VolunteerManager = () => {
   // Account creation/update only — drive assignment goes through the
   // dedicated Assign Drive action so a drive is never implied by text.
   const mapToApi = (data) => {
-    const [first_name, ...rest] = data.volunteerName.trim().split(" ");
-    const last_name = rest.join(" ") || first_name; // fallback if single-word name
     return {
-      first_name,
-      last_name,
-      email: data.email,
-      phone_number: data.phone,
+      first_name: data.firstName.trim(),
+      last_name: data.lastName.trim(),
+      email: data.email.trim(),
+      phone_number: data.phone.trim(),
       college: data.collegeId ? Number(data.collegeId) : null,
     };
+  };
+
+  const API_FIELD_MAP = {
+    first_name: "firstName",
+    last_name: "lastName",
+    email: "email",
+    phone_number: "phone",
+  };
+
+  const validateField = (name, value) => {
+    const trimmed = (value || "").trim();
+    if (name === "firstName") {
+      if (!trimmed) return "First name is required.";
+      if (trimmed.length > 150) return "First name must be 150 characters or fewer.";
+    }
+    if (name === "lastName") {
+      if (trimmed.length > 150) return "Last name must be 150 characters or fewer.";
+    }
+    if (name === "email") {
+      if (!trimmed) return "Email is required.";
+      if (trimmed.length > 254) return "Email must be 254 characters or fewer.";
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) {
+        return "Enter a valid email address.";
+      }
+    }
+    if (name === "phone") {
+      if (!trimmed) return "Phone number is required.";
+      const cleaned = trimmed.replace(/[\s().-]/g, "");
+      if (!/^\+?\d+$/.test(cleaned)) {
+        return "Enter a valid 10-digit mobile number (digits only, optional +91).";
+      }
+      const digits = cleaned.replace(/^\+/, "");
+      if (!/^\d{10}$/.test(digits) && !/^91[6-9]\d{9}$/.test(digits)) {
+        return "Enter a valid 10-digit mobile number starting with 6-9 (optional +91).";
+      }
+      if (/^\d{10}$/.test(digits) && !/^[6-9]/.test(digits)) {
+        return "Enter a valid 10-digit mobile number starting with 6-9 (optional +91).";
+      }
+    }
+    return "";
+  };
+
+  const validateForm = (data) => {
+    const errors = {};
+    ["firstName", "lastName", "email", "phone"].forEach((name) => {
+      const message = validateField(name, data[name]);
+      if (message) errors[name] = message;
+    });
+    return errors;
+  };
+
+  const mapApiFieldErrors = (data) => {
+    const mapped = {};
+    if (!data || typeof data !== "object") return mapped;
+    Object.entries(API_FIELD_MAP).forEach(([apiKey, formKey]) => {
+      const value = data[apiKey];
+      const message = Array.isArray(value) ? value[0] : value;
+      if (typeof message === "string" && message.trim()) {
+        mapped[formKey] = message;
+      }
+    });
+    return mapped;
+  };
+
+  const extractApiError = (err, fallback) => {
+    const data = err?.response?.data;
+    if (data && typeof data === "object") {
+      const firstMessage = Object.values(data)
+        .flat()
+        .find((value) => typeof value === "string" && value.trim());
+      if (firstMessage) return firstMessage;
+    }
+    return fallback;
   };
 
   const loadVolunteers = useCallback(async () => {
@@ -156,11 +240,14 @@ const VolunteerManager = () => {
 
   const resetForm = () => {
     setFormData({
-      volunteerName: "",
+      firstName: "",
+      lastName: "",
       email: "",
       phone: "",
       collegeId: "",
     });
+    setFormError("");
+    setFieldErrors({});
     setEditingId(null);
     setViewMode(false);
     setModalDriveName("");
@@ -169,9 +256,36 @@ const VolunteerManager = () => {
   const handleInputChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    setFieldErrors((prev) => {
+      if (!prev[name]) return prev;
+      const next = { ...prev };
+      delete next[name];
+      return next;
+    });
+  };
+
+  const handleInputBlur = (e) => {
+    const { name, value } = e.target;
+    const message = validateField(name, value);
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      if (message) next[name] = message;
+      else delete next[name];
+      return next;
+    });
   };
 
   const handleSubmit = async () => {
+    const errors = validateForm(formData);
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      setFormError("");
+      return;
+    }
+    setSaving(true);
+    setFormError("");
+    setFieldErrors({});
+    setError(null);
     try {
       if (editingId !== null) {
         const updated = await updateVolunteer(editingId, mapToApi(formData));
@@ -186,21 +300,31 @@ const VolunteerManager = () => {
       resetForm();
     } catch (err) {
       console.error(err.response?.data || err);
-      setError(
-        err.response?.data?.email?.[0] ||
-        err.response?.data?.detail ||
-        "Failed to save volunteer. Check the form and try again."
+      const mapped = mapApiFieldErrors(err.response?.data);
+      setFieldErrors(mapped);
+      setFormError(
+        Object.keys(mapped).length > 0
+          ? ""
+          : extractApiError(
+              err,
+              "Failed to save volunteer. Check the form and try again."
+            )
       );
+    } finally {
+      setSaving(false);
     }
   };
 
   const handleEdit = (volunteer) => {
     setFormData({
-      volunteerName: volunteer.volunteerName,
+      firstName: volunteer.firstName || "",
+      lastName: volunteer.lastName || "",
       email: volunteer.email,
       phone: volunteer.phone,
       collegeId: volunteer.collegeId ?? "",
     });
+    setFormError("");
+    setFieldErrors({});
     setModalDriveName(volunteer.driveName);
     setEditingId(volunteer.id);
     setViewMode(false);
@@ -209,12 +333,16 @@ const VolunteerManager = () => {
 
   const handleView = (volunteer) => {
     setFormData({
-      volunteerName: volunteer.volunteerName,
+      firstName: volunteer.firstName || "",
+      lastName: volunteer.lastName || "",
       email: volunteer.email,
       phone: volunteer.phone,
       collegeId: volunteer.collegeId ?? "",
     });
+    setFormError("");
+    setFieldErrors({});
     setModalDriveName(volunteer.driveName);
+    setEditingId(null);
     setViewMode(true);
     setShowModal(true);
   };
@@ -779,22 +907,62 @@ const VolunteerManager = () => {
               </div>
 
               <div className="p-6 space-y-6 overflow-y-auto max-h-[calc(90vh-120px)]">
-                <div className="space-y-2">
-                  <label
-                    className={`block text-sm font-medium ${themeStyles.textPrimary}`}
-                  >
-                    Volunteer Name <span className="text-red-600">*</span>
-                  </label>
-                  <input
-                    type="text"
-                    name="volunteerName"
-                    value={formData.volunteerName}
-                    onChange={handleInputChange}
-                    placeholder="e.g., John Doe"
-                    disabled={viewMode}
-                    required
-                    className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label
+                      className={`block text-sm font-medium ${themeStyles.textPrimary}`}
+                    >
+                      First Name <span className="text-red-600">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      name="firstName"
+                      value={formData.firstName}
+                      onChange={handleInputChange}
+                      onBlur={handleInputBlur}
+                      placeholder="e.g., John"
+                      disabled={viewMode}
+                      aria-invalid={Boolean(fieldErrors.firstName)}
+                      className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${
+                        fieldErrors.firstName
+                          ? "border-red-500"
+                          : themeStyles.inputBorder
+                      } rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
+                    />
+                    {fieldErrors.firstName && (
+                      <p role="alert" className="text-xs text-red-600">
+                        {fieldErrors.firstName}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <label
+                      className={`block text-sm font-medium ${themeStyles.textPrimary}`}
+                    >
+                      Last Name
+                    </label>
+                    <input
+                      type="text"
+                      name="lastName"
+                      value={formData.lastName}
+                      onChange={handleInputChange}
+                      onBlur={handleInputBlur}
+                      placeholder="e.g., Doe"
+                      disabled={viewMode}
+                      aria-invalid={Boolean(fieldErrors.lastName)}
+                      className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${
+                        fieldErrors.lastName
+                          ? "border-red-500"
+                          : themeStyles.inputBorder
+                      } rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
+                    />
+                    {fieldErrors.lastName && (
+                      <p role="alert" className="text-xs text-red-600">
+                        {fieldErrors.lastName}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -809,11 +977,21 @@ const VolunteerManager = () => {
                       name="email"
                       value={formData.email}
                       onChange={handleInputChange}
+                      onBlur={handleInputBlur}
                       placeholder="e.g., john@example.com"
                       disabled={viewMode}
-                      required
-                      className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
+                      aria-invalid={Boolean(fieldErrors.email)}
+                      className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${
+                        fieldErrors.email
+                          ? "border-red-500"
+                          : themeStyles.inputBorder
+                      } rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
                     />
+                    {fieldErrors.email && (
+                      <p role="alert" className="text-xs text-red-600">
+                        {fieldErrors.email}
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-2">
@@ -827,11 +1005,21 @@ const VolunteerManager = () => {
                       name="phone"
                       value={formData.phone}
                       onChange={handleInputChange}
+                      onBlur={handleInputBlur}
                       placeholder="e.g., +91 98765 43210"
                       disabled={viewMode}
-                      required
-                      className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
+                      aria-invalid={Boolean(fieldErrors.phone)}
+                      className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${
+                        fieldErrors.phone
+                          ? "border-red-500"
+                          : themeStyles.inputBorder
+                      } rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
                     />
+                    {fieldErrors.phone && (
+                      <p role="alert" className="text-xs text-red-600">
+                        {fieldErrors.phone}
+                      </p>
+                    )}
                   </div>
                 </div>
                 <div className="space-y-2">
@@ -874,6 +1062,15 @@ const VolunteerManager = () => {
                   </p>
                 </div>
 
+                {formError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg bg-red-100 px-4 py-3 text-sm text-red-800"
+                  >
+                    {formError}
+                  </p>
+                )}
+
                 {!viewMode && (
                   <div className="flex gap-3 pt-4">
                     <button
@@ -881,20 +1078,21 @@ const VolunteerManager = () => {
                         setShowModal(false);
                         resetForm();
                       }}
-                      className={`flex-1 px-4 py-2 rounded-lg border ${themeStyles.buttonBorder} ${themeStyles.buttonBg} ${themeStyles.textPrimary} ${themeStyles.buttonHover} transition-colors`}
+                      disabled={saving}
+                      className={`flex-1 px-4 py-2 rounded-lg border ${themeStyles.buttonBorder} ${themeStyles.buttonBg} ${themeStyles.textPrimary} ${themeStyles.buttonHover} transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
                     >
                       Cancel
                     </button>
                     <button
                       onClick={handleSubmit}
-                      disabled={
-                        !formData.volunteerName ||
-                        !formData.email ||
-                        !formData.phone
-                      }
+                      disabled={saving}
                       className="flex-1 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      {editingId ? "Update Volunteer" : "Add Volunteer"}
+                      {saving
+                        ? "Saving..."
+                        : editingId !== null
+                          ? "Update Volunteer"
+                          : "Add Volunteer"}
                     </button>
                   </div>
                 )}

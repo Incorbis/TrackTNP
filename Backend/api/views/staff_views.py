@@ -12,6 +12,13 @@ class VolunteerViewSet(viewsets.ModelViewSet):
     serializer_class = VolunteerSerializer
     permission_classes = [IsAdmin]
 
+    def perform_destroy(self, instance):
+        user = instance.user
+        if user is not None:
+            user.delete()
+        else:
+            instance.delete()
+
 
 class StaffViewSet(viewsets.ModelViewSet):
     serializer_class = StaffSerializer
