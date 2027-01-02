@@ -1,0 +1,61 @@
+.site .platform-open { padding-bottom: 2rem; }
+.site .platform-open__grid { display: grid; gap: 2rem; }
+@media (min-width: 1024px) {
+  .site .platform-open__grid { grid-template-columns: 1fr 1.05fr; align-items: center; }
+  .site .platform-open .mega { font-size: clamp(3.25rem, 5.3vw, 5.3rem); position: relative; z-index: 1; }
+  .site .platform-open .campus { margin-left: -4%; width: 108%; }
+}
+
+.site .chapter { --tint: var(--sky); }
+.site .chapter--teal { --tint: #dcf4f1; }
+.site .chapter--coral { --tint: #ffe8e1; }
+.site .chapter--gold { --tint: #fff0d0; }
+.site .chapter + .chapter { padding-top: 0; }
+.site .chapter__grid { display: grid; gap: 2.5rem; }
+.site .chapter__title { max-width: 7em; }
+.site .chapter__mods { display: grid; gap: 1.25rem; }
+.site .plate { display: flex; flex-direction: column; border-radius: var(--r-xl); background: var(--tint); overflow: hidden; scroll-margin-top: 6.5rem; }
+.site .plate__art { flex: 1; display: grid; align-content: center; gap: 1rem; padding: clamp(1.4rem, 3vw, 2.75rem) clamp(1.25rem, 3vw, 2.75rem) 0; }
+.site .plate__art > * { width: 100%; max-width: 27rem; margin-inline: auto; }
+.site .plate__copy { padding: clamp(1.4rem, 2.6vw, 2.25rem) clamp(1.25rem, 3vw, 2.75rem) clamp(1.5rem, 3vw, 2.5rem); }
+.site .plate__copy h3 { font-size: clamp(1.5rem, 2.1vw, 2rem); letter-spacing: var(--track-title); }
+.site .plate__copy p { margin-top: 0.6rem; color: var(--ink-2); max-width: 36em; }
+.site .plate__who { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin-top: 1.1rem; }
+@media (min-width: 900px) {
+  .site .chapter__mods { grid-template-columns: 1fr 1fr; }
+  .site .plate--wide { grid-column: 1 / -1; flex-direction: row-reverse; align-items: center; }
+  .site .plate--wide .plate__art { flex: 1.15; padding: 3rem 3rem 3rem 0; }
+  .site .plate--wide .plate__art > * { max-width: 34rem; }
+  .site .plate--wide .plate__copy { flex: 1; }
+  .site .chapter--teal .plate--wide, .site .chapter--gold .plate--wide { flex-direction: row; }
+  .site .chapter--teal .plate--wide .plate__art, .site .chapter--gold .plate--wide .plate__art { padding: 3rem 0 3rem 3rem; }
+}
+
+.site .totals { padding: 0.35rem 1.1rem; }
+.site .totals > div { display: flex; justify-content: space-between; align-items: baseline; padding: 0.55rem 0; border-bottom: 1px solid var(--line); }
+.site .totals > div:last-child { border: 0; }
+.site .totals span { color: var(--muted); }
+.site .totals strong { font-size: 1.35rem; letter-spacing: var(--track-title); }
+.site .season { display: grid; gap: 0.45rem; margin-top: 1rem; }
+.site .season > div { display: flex; justify-content: space-between; width: var(--w); min-width: 9.5rem; padding: 0.5rem 0.8rem; border-radius: 0.6rem; background: var(--sky); font-weight: var(--w-strong); }
+.site .season > div:last-child { background: var(--blue-deep); color: var(--white); }
+
+.site .status__title { max-width: 11em; }
+.site .status { display: grid; gap: 3rem; margin-top: var(--head-gap); }
+.site .status h3 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.35rem; padding-bottom: 1rem; }
+.site .status h3 svg { width: 1.5rem; height: 1.5rem; color: var(--ok); }
+.site .status__plan h3 svg { color: var(--wait); }
+.site .status li { border-top: 1px solid var(--line); padding: 0.75rem 0; font-size: 1.125rem; }
+.site .status > div:first-child ul { border-top: 2px solid var(--ok); }
+.site .status > div:first-child li { padding: 0; border: 0; border-bottom: 1px solid var(--line); }
+.site .status > div:first-child a { display: block; padding: 0.7rem 0; font-weight: var(--w-strong); }
+.site .status > div:first-child a:hover { color: var(--blue-deep); }
+.site .status__plan ul { border-top: 2px dashed var(--role-volunteer); }
+.site .status__plan li:first-child { border: 0; }
+.site .status__plan li p { font-size: 1rem; color: var(--muted); }
+.site .status__note { margin-top: 2rem; }
+@media (min-width: 900px) {
+  .site .status { grid-template-columns: 1.25fr 1fr; gap: 5rem; }
+  .site .status > div:first-child ul { columns: 2; column-gap: 2.5rem; }
+  .site .status > div:first-child li { break-inside: avoid; }
+}

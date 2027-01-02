@@ -86,8 +86,20 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
+  const updateUser = useCallback((updates) => {
+    setUser((previous) => {
+      if (!previous) return previous;
+      const updated = { ...previous, ...updates };
+      const storage = localStorage.getItem("rememberMe")
+        ? localStorage
+        : sessionStorage;
+      storage.setItem("user", JSON.stringify(updated));
+      return updated;
+    });
+  }, []);
+
   return (
-    <AuthContext.Provider value={{ user, login, logout, markVerified }}>
+    <AuthContext.Provider value={{ user, login, logout, markVerified, updateUser }}>
       {children}
     </AuthContext.Provider>
   );

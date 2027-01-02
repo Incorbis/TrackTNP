@@ -203,6 +203,106 @@ class AuthenticationTests(APITestCase):
         self.assertIn(response.status_code, (401, 403))
 
 
+class AccountSettingsTests(APITestCase):
+    def setUp(self):
+        self.User = get_user_model()
+        self.password = "StrongPass!2026"
+        self.admin = self.User.objects.create_user(
+            username="settings-admin",
+            email="settings-admin@example.com",
+            password=self.password,
+            first_name="University",
+            last_name="Admin",
+            role="admin",
+        )
+
+    def test_admin_can_load_and_update_own_profile(self):
+        self.client.force_authenticate(self.admin)
+
+        profile = self.client.get("/api/account/settings/")
+        self.assertEqual(profile.status_code, 200)
+        self.assertEqual(profile.data["full_name"], "University Admin")
+        self.assertEqual(profile.data["role"], "Admin")
+
+        updated = self.client.patch(
+            "/api/account/settings/",
+            {
+                "full_name": "Updated Admin Name",
+                "email": "updated-admin@example.com",
+                "phone_number": "+1 (415) 555-0198",
+            },
+            format="json",
+        )
+
+        self.assertEqual(updated.status_code, 200)
+        self.admin.refresh_from_db()
+        self.assertEqual(self.admin.first_name, "Updated")
+        self.assertEqual(self.admin.last_name, "Admin Name")
+        self.assertEqual(self.admin.email, "updated-admin@example.com")
+        self.assertEqual(self.admin.phone_number, "14155550198")
+
+    def test_profile_update_rejects_another_accounts_email(self):
+        self.User.objects.create_user(
+            username="other-account",
+            email="other@example.com",
+            password=self.password,
+            role="volunteer",
+        )
+        self.client.force_authenticate(self.admin)
+
+        response = self.client.patch(
+            "/api/account/settings/",
+            {"email": "OTHER@example.com"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("email", response.data)
+
+    def test_volunteer_can_load_own_settings(self):
+        volunteer_user = self.User.objects.create_user(
+            username="settings-volunteer",
+            email="settings-volunteer@example.com",
+            password=self.password,
+            role="volunteer",
+        )
+        Volunteer.objects.create(user=volunteer_user, drive_name="Career Fair")
+        self.client.force_authenticate(volunteer_user)
+
+        response = self.client.get("/api/account/settings/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["department"], "Career Fair")
+        self.assertEqual(response.data["role"], "Volunteer")
+
+    def test_password_change_checks_current_password_and_updates_password(self):
+        self.client.force_authenticate(self.admin)
+        wrong_password = self.client.post(
+            "/api/account/change-password/",
+            {
+                "current_password": "wrong-password",
+                "new_password": "CompletelyDifferent!48",
+            },
+            format="json",
+        )
+        self.assertEqual(wrong_password.status_code, 400)
+        self.assertIn("current_password", wrong_password.data)
+        self.assertTrue(self.admin.check_password(self.password))
+
+        changed = self.client.post(
+            "/api/account/change-password/",
+            {
+                "current_password": self.password,
+                "new_password": "CompletelyDifferent!48",
+            },
+            format="json",
+        )
+
+        self.assertEqual(changed.status_code, 200)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.check_password("CompletelyDifferent!48"))
+
+
 class DriveResultsTests(APITestCase):
     def setUp(self):
         self.User = get_user_model()

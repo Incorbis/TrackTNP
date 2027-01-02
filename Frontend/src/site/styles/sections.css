@@ -1,0 +1,17 @@
+/*
+ * Vertical rhythm. A section opts into a viewport presence with one class;
+ * anything without one takes the height of its content plus --section padding.
+ *   view--hero      fills the screen, header included (its padding clears the fixed nav)
+ *   view--feature   one idea with a visual, close to a full screen
+ *   view--balanced  short content that needs room around it
+ * These are minimums, so content always wins. Below 900px sections stay natural
+ * and only the hero classes keep a floor, which avoids dead space on phones.
+ */
+.site .view { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; }
+.site .view--fold { min-height: var(--view-fold); }
+
+@media (min-width: 900px) {
+  .site .view--hero { min-height: var(--view-hero); }
+  .site .view--feature { min-height: var(--view-feature); }
+  .site .view--balanced { min-height: var(--view-balanced); }
+}
