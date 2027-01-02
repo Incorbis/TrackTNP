@@ -43,7 +43,7 @@ const mapFromApi = (s) => ({
 const mapToApi = (data) => {
   const [first_name, ...rest] = data.name.trim().split(" ");
   const last_name = rest.join(" ") || first_name;
-  return {
+  const payload = {
     first_name,
     last_name,
     email: data.email,
@@ -53,6 +53,8 @@ const mapToApi = (data) => {
     role: roleToApi[data.role] || data.role,
     status: statusToApi[data.status] || data.status,
   };
+  if (data.password) payload.password = data.password;
+  return payload;
 };
 
 const StaffDetailsManager = () => {
@@ -106,6 +108,7 @@ const StaffDetailsManager = () => {
   const [formData, setFormData] = useState({
     name: "",
     email: "",
+    password: "",
     collegeId: "",
     departmentId: "",  // Changed from department to departmentId
     phoneNumber: "",
@@ -220,6 +223,7 @@ const StaffDetailsManager = () => {
     setFormData({
       name: "",
       email: "",
+      password: "",
       collegeId: "",
       departmentId: "",  // Changed
       phoneNumber: "",
@@ -264,6 +268,15 @@ const StaffDetailsManager = () => {
         return;
       }
 
+      if (editingId === null && !formData.password) {
+        setError("Password is required when creating a staff account");
+        return;
+      }
+      if (formData.password && formData.password.length < 8) {
+        setError("Password must be at least 8 characters");
+        return;
+      }
+
       if (editingId !== null) {
         const updated = await updateStaff(editingId, mapToApi(formData));
         setStaff((prev) =>
@@ -278,7 +291,11 @@ const StaffDetailsManager = () => {
       setError(null);
     } catch (err) {
       console.error(err.response?.data || err);
-      setError(err.response?.data?.email?.[0] ||
+      const apiError = err.response?.data
+        ? Object.values(err.response.data).flat().find((value) => typeof value === "string")
+        : null;
+      setError(apiError ||
+              err.response?.data?.email?.[0] ||
               err.response?.data?.college?.[0] ||
               err.response?.data?.department?.[0] ||
               err.response?.data?.detail ||
@@ -304,6 +321,7 @@ const StaffDetailsManager = () => {
     setFormData({
       name: member.name,
       email: member.email,
+      password: "",
       collegeId: member.collegeId || "",
       departmentId: member.departmentId || "",  // Use ID
       phoneNumber: member.phoneNumber,
@@ -320,6 +338,7 @@ const StaffDetailsManager = () => {
     setFormData({
       name: member.name,
       email: member.email,
+      password: "",
       collegeId: member.collegeId || "",
       departmentId: member.departmentId || "",  // Use ID
       phoneNumber: member.phoneNumber,
@@ -878,6 +897,35 @@ const StaffDetailsManager = () => {
                     className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${themeStyles.inputDisabled} ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
                   />
                 </div>
+                {/* Password */}
+                {!viewMode && (
+                  <div className="space-y-2">
+                    <label
+                      className={`block text-sm font-medium ${themeStyles.textPrimary}`}
+                    >
+                      {editingId !== null ? "New Password" : "Password"}{" "}
+                      {editingId === null && (
+                        <span className="text-red-500">*</span>
+                      )}
+                    </label>
+                    <input
+                      type="password"
+                      name="password"
+                      autoComplete="new-password"
+                      value={formData.password}
+                      onChange={handleInputChange}
+                      placeholder={
+                        editingId !== null
+                          ? "Leave blank to keep current password"
+                          : "At least 8 characters"
+                      }
+                      className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent ${themeStyles.inputDisabled} ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
+                    />
+                    <p className={`text-xs ${themeStyles.textSecondary}`}>
+                      The staff member uses this password to sign in.
+                    </p>
+                  </div>
+                )}
                 {/* Status */}
                 <div className="space-y-2">
                   <label

@@ -2,10 +2,22 @@ import re
 
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from api.models import College, Department, Volunteer, Staff
 
 User = get_user_model()
+
+
+def validate_account_password(value):
+    if not value:
+        return value
+    try:
+        validate_password(value)
+    except DjangoValidationError as error:
+        raise serializers.ValidationError(list(error.messages)) from error
+    return value
 
 
 def validate_unique_user_email(value, current_user=None):
@@ -46,7 +58,9 @@ class VolunteerSerializer(serializers.ModelSerializer):
     )
     email = serializers.EmailField(write_only=True, max_length=254)
     phone_number = serializers.CharField(write_only=True)
-    password = serializers.CharField(write_only=True, required=False)
+    password = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, trim_whitespace=False
+    )
 
     # Multi-drive assignment payload: list of currently active drive PKs.
     drive_ids = serializers.ListField(
@@ -107,6 +121,9 @@ class VolunteerSerializer(serializers.ModelSerializer):
 
     def validate_phone_number(self, value):
         return normalize_mobile_number(value)
+
+    def validate_password(self, value):
+        return validate_account_password(value)
 
     def _validated_active_drives(self, drive_ids):
         from api.models import Company
@@ -203,7 +220,9 @@ class StaffSerializer(serializers.ModelSerializer):
     last_name = serializers.CharField(write_only=True)
     email = serializers.EmailField(write_only=True)
     phone_number = serializers.CharField(write_only=True)
-    password = serializers.CharField(write_only=True, required=False)
+    password = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, trim_whitespace=False
+    )
 
     staff_name = serializers.CharField(source='user.get_full_name', read_only=True)
     user_email = serializers.EmailField(source='user.email', read_only=True)
@@ -248,6 +267,9 @@ class StaffSerializer(serializers.ModelSerializer):
 
     def validate_phone_number(self, value):
         return normalize_phone_number(value)
+
+    def validate_password(self, value):
+        return validate_account_password(value)
 
     @transaction.atomic
     def create(self, validated_data):

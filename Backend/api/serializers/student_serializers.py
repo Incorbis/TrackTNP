@@ -16,7 +16,11 @@ from api.models import (
     SemesterResult,
     Student,
 )
-from api.serializers.staff_serializers import normalize_phone_number, validate_unique_user_email
+from api.serializers.staff_serializers import (
+    normalize_phone_number,
+    validate_account_password,
+    validate_unique_user_email,
+)
 
 User = get_user_model()
 
@@ -61,6 +65,9 @@ class AchievementAdminSerializer(serializers.ModelSerializer):
 
 class StudentAdminSerializer(StudentAdminListSerializer):
     email = serializers.EmailField(write_only=True)
+    password = serializers.CharField(
+        write_only=True, required=False, allow_blank=True, trim_whitespace=False
+    )
     student_email = serializers.EmailField(required=False)
     college = serializers.PrimaryKeyRelatedField(queryset=College.objects.all())
     department = serializers.PrimaryKeyRelatedField(queryset=Department.objects.all())
@@ -68,7 +75,7 @@ class StudentAdminSerializer(StudentAdminListSerializer):
 
     class Meta(StudentAdminListSerializer.Meta):
         fields = StudentAdminListSerializer.Meta.fields + [
-            "email", "parent_mobile", "personal_email", "is_verified",
+            "email", "password", "parent_mobile", "personal_email", "is_verified",
         ]
         read_only_fields = ["id", "user_email", "college_name", "department_name"]
 
@@ -83,6 +90,9 @@ class StudentAdminSerializer(StudentAdminListSerializer):
     def validate_email(self, value):
         current_user = self.instance.user if self.instance else None
         return validate_unique_user_email(value, current_user)
+
+    def validate_password(self, value):
+        return validate_account_password(value)
 
     def validate_student_mobile(self, value):
         return normalize_phone_number(value)
@@ -107,6 +117,7 @@ class StudentAdminSerializer(StudentAdminListSerializer):
     @transaction.atomic
     def create(self, validated_data):
         email = validated_data.pop("email")
+        password = validated_data.pop("password", "")
         validated_data.setdefault("student_email", email)
         student_mobile = validated_data["student_mobile"]
         user = User(
@@ -117,20 +128,23 @@ class StudentAdminSerializer(StudentAdminListSerializer):
             phone_number=student_mobile,
             role="student",
         )
-        user.set_password(secrets.token_urlsafe(32))
+        user.set_password(password or secrets.token_urlsafe(32))
         user.save()
         return Student.objects.create(user=user, **validated_data)
 
     @transaction.atomic
     def update(self, instance, validated_data):
         email = validated_data.pop("email", None)
+        password = validated_data.pop("password", "")
         if email:
             validated_data["student_email"] = email
         user = instance.user
         user.first_name = validated_data.get("first_name", instance.first_name)
         user.last_name = validated_data.get("last_name", instance.last_name)
         user.phone_number = validated_data.get("student_mobile", instance.student_mobile)
-        if not user.has_usable_password():
+        if password:
+            user.set_password(password)
+        elif not user.has_usable_password():
             user.set_password(secrets.token_urlsafe(32))
         if email:
             user.email = email

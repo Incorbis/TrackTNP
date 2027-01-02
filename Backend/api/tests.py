@@ -564,6 +564,74 @@ class AdminPeopleManagementTests(APITestCase):
         self.assertFalse(staff_user.has_usable_password())
         self.assertFalse(volunteer_user.has_usable_password())
 
+    def test_admin_created_accounts_use_django_password_hashers_and_can_log_in(self):
+        self.client.force_authenticate(user=self.admin)
+        password = "StrongPass!2026"
+
+        staff_response = self.client.post(
+            "/api/staff/",
+            {
+                "first_name": "Casey",
+                "last_name": "Coordinator",
+                "email": "casey@example.com",
+                "phone_number": "9876543210",
+                "college": self.college.id,
+                "department": self.department.id,
+                "role": "department_coordinator",
+                "status": "active",
+                "password": password,
+            },
+            format="json",
+        )
+        volunteer_response = self.client.post(
+            "/api/volunteers/",
+            {
+                "first_name": "Taylor",
+                "last_name": "Volunteer",
+                "email": "taylor@example.com",
+                "phone_number": "9876543210",
+                "college": self.college.id,
+                "password": password,
+            },
+            format="json",
+        )
+
+        self.assertEqual(staff_response.status_code, 201, staff_response.data)
+        self.assertEqual(volunteer_response.status_code, 201, volunteer_response.data)
+
+        for email in ("casey@example.com", "taylor@example.com"):
+            user = self.User.objects.get(email=email)
+            self.assertTrue(user.has_usable_password())
+            self.assertTrue(user.password.startswith("pbkdf2_sha256$"))
+            self.assertTrue(user.check_password(password))
+            login = self.client.post(
+                "/api/auth/login/",
+                {"email": email, "password": password},
+                format="json",
+            )
+            self.assertEqual(login.status_code, 200)
+
+    def test_admin_created_password_is_not_whitespace_trimmed(self):
+        self.client.force_authenticate(user=self.admin)
+        password = "  StrongPass!2026  "
+
+        response = self.client.post(
+            "/api/volunteers/",
+            {
+                "first_name": "Taylor",
+                "last_name": "Volunteer",
+                "email": "taylor@example.com",
+                "phone_number": "9876543210",
+                "college": self.college.id,
+                "password": password,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        user = self.User.objects.get(email="taylor@example.com")
+        self.assertTrue(user.check_password(password))
+
     def test_admin_can_load_colleges_and_departments_for_staff_form(self):
         self.client.force_authenticate(user=self.admin)
 
@@ -855,6 +923,36 @@ class AdminStudentManagementTests(APITestCase):
         self.assertEqual(detail.data["qualifications"], [])
         self.assertEqual(detail.data["semester_results"], [])
         self.assertTrue(self.User.objects.get(email="avery@example.com").has_usable_password())
+
+    def test_admin_can_create_student_with_password_that_can_log_in(self):
+        password = "StrongPass!2026"
+        created = self.client.post(
+            "/api/students/",
+            {
+                "prn_number": "STC-010",
+                "first_name": "Avery",
+                "last_name": "Student",
+                "email": "avery@example.com",
+                "student_mobile": "9876543211",
+                "college": self.college.id,
+                "department": self.department.id,
+                "year": "2",
+                "gender": "female",
+                "password": password,
+            },
+            format="json",
+        )
+
+        self.assertEqual(created.status_code, 201, created.data)
+        user = self.User.objects.get(email="avery@example.com")
+        self.assertTrue(user.password.startswith("pbkdf2_sha256$"))
+        self.assertTrue(user.check_password(password))
+        login = self.client.post(
+            "/api/auth/login/",
+            {"email": "avery@example.com", "password": password},
+            format="json",
+        )
+        self.assertEqual(login.status_code, 200)
 
     def test_updating_student_sets_a_random_password_when_existing_password_is_unusable(self):
         student = self.create_student()

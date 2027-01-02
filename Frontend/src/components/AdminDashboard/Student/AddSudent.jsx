@@ -30,6 +30,7 @@ const EMPTY_FORM = {
   first_name: "",
   last_name: "",
   email: "",
+  password: "",
   student_mobile: "",
   college: "",
   department: "",
@@ -236,6 +237,7 @@ const StudentDetailsManager = () => {
       first_name: student.first_name,
       last_name: student.last_name,
       email: student.user_email,
+      password: "",
       student_mobile: student.student_mobile,
       college: String(student.college),
       department: String(student.department),
@@ -249,13 +251,23 @@ const StudentDetailsManager = () => {
 
   const handleSave = async (event) => {
     event.preventDefault();
-    setSaving(true);
     setError("");
+    if (!editingStudent && !form.password) {
+      setError("Password is required when creating a student account.");
+      return;
+    }
+    if (form.password && form.password.length < 8) {
+      setError("Password must be at least 8 characters.");
+      return;
+    }
+    setSaving(true);
     try {
+      const { password, ...rest } = form;
+      const payload = password ? { ...rest, password } : rest;
       if (editingStudent) {
-        await updateStudent(editingStudent.id, form);
+        await updateStudent(editingStudent.id, payload);
       } else {
-        await createStudent(form);
+        await createStudent(payload);
       }
       setModalOpen(false);
       setEditingStudent(null);
@@ -625,6 +637,30 @@ const StudentDetailsManager = () => {
                   <option value="male">Male</option>
                   <option value="other">Other / prefer not to say</option>
                 </select>
+              </label>
+              <label className="space-y-1 text-sm sm:col-span-2">
+                <span>
+                  {editingStudent
+                    ? "New password (leave blank to keep current)"
+                    : "Password *"}
+                </span>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  required={!editingStudent}
+                  minLength={8}
+                  value={form.password}
+                  onChange={(event) => setForm({ ...form, password: event.target.value })}
+                  placeholder={
+                    editingStudent
+                      ? "Leave blank to keep current password"
+                      : "At least 8 characters"
+                  }
+                  className={`w-full rounded-lg border px-3 py-2 ${input}`}
+                />
+                <span className="block text-xs text-slate-500">
+                  The student uses this password to sign in.
+                </span>
               </label>
             </div>
             <div className="mt-6 flex justify-end gap-3">

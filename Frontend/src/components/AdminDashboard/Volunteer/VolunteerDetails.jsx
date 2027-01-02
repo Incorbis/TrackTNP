@@ -34,6 +34,7 @@ const VolunteerManager = () => {
     lastName: "",
     email: "",
     phone: "",
+    password: "",
     collegeId: "",
   });
   const [formError, setFormError] = useState("");
@@ -98,13 +99,15 @@ const VolunteerManager = () => {
   // Account creation/update only — drive assignment goes through the
   // dedicated Assign Drive action so a drive is never implied by text.
   const mapToApi = (data) => {
-    return {
+    const payload = {
       first_name: data.firstName.trim(),
       last_name: data.lastName.trim(),
       email: data.email.trim(),
       phone_number: data.phone.trim(),
       college: data.collegeId ? Number(data.collegeId) : null,
     };
+    if (data.password) payload.password = data.password;
+    return payload;
   };
 
   const API_FIELD_MAP = {
@@ -112,6 +115,7 @@ const VolunteerManager = () => {
     last_name: "lastName",
     email: "email",
     phone_number: "phone",
+    password: "password",
   };
 
   const validateField = (name, value) => {
@@ -147,12 +151,17 @@ const VolunteerManager = () => {
     return "";
   };
 
-  const validateForm = (data) => {
+  const validateForm = (data, { requirePassword = false } = {}) => {
     const errors = {};
     ["firstName", "lastName", "email", "phone"].forEach((name) => {
       const message = validateField(name, data[name]);
       if (message) errors[name] = message;
     });
+    if (requirePassword && !data.password) {
+      errors.password = "Password is required when creating a volunteer.";
+    } else if (data.password && data.password.length < 8) {
+      errors.password = "Password must be at least 8 characters.";
+    }
     return errors;
   };
 
@@ -244,6 +253,7 @@ const VolunteerManager = () => {
       lastName: "",
       email: "",
       phone: "",
+      password: "",
       collegeId: "",
     });
     setFormError("");
@@ -276,7 +286,7 @@ const VolunteerManager = () => {
   };
 
   const handleSubmit = async () => {
-    const errors = validateForm(formData);
+    const errors = validateForm(formData, { requirePassword: editingId === null });
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setFormError("");
@@ -321,6 +331,7 @@ const VolunteerManager = () => {
       lastName: volunteer.lastName || "",
       email: volunteer.email,
       phone: volunteer.phone,
+      password: "",
       collegeId: volunteer.collegeId ?? "",
     });
     setFormError("");
@@ -337,6 +348,7 @@ const VolunteerManager = () => {
       lastName: volunteer.lastName || "",
       email: volunteer.email,
       phone: volunteer.phone,
+      password: "",
       collegeId: volunteer.collegeId ?? "",
     });
     setFormError("");
@@ -1022,6 +1034,42 @@ const VolunteerManager = () => {
                     )}
                   </div>
                 </div>
+                {!viewMode && (
+                  <div className="space-y-2">
+                    <label
+                      className={`block text-sm font-medium ${themeStyles.textPrimary}`}
+                    >
+                      {editingId !== null ? "New Password" : "Password"}{" "}
+                      {editingId === null && (
+                        <span className="text-red-600">*</span>
+                      )}
+                    </label>
+                    <input
+                      type="password"
+                      name="password"
+                      autoComplete="new-password"
+                      value={formData.password}
+                      onChange={handleInputChange}
+                      placeholder={
+                        editingId !== null
+                          ? "Leave blank to keep current password"
+                          : "At least 8 characters"
+                      }
+                      aria-invalid={Boolean(fieldErrors.password)}
+                      className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${
+                        fieldErrors.password
+                          ? "border-red-500"
+                          : themeStyles.inputBorder
+                      } rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} ${themeStyles.inputPlaceholder} transition-all`}
+                    />
+                    {fieldErrors.password && (
+                      <p role="alert" className="text-xs text-red-600">
+                        {fieldErrors.password}
+                      </p>
+                    )}
+                  </div>
+                )}
+
                 <div className="space-y-2">
                   <label
                     className={`block text-sm font-medium ${themeStyles.textPrimary}`}
