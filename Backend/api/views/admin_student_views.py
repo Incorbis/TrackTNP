@@ -63,6 +63,17 @@ class AdminStudentViewSet(viewsets.ModelViewSet):
         user.delete()
 
     @action(detail=False, methods=["get"])
+    def years(self, request):
+        years = (
+            self.get_queryset()
+            .exclude(year="")
+            .values_list("year", flat=True)
+            .distinct()
+            .order_by("year")
+        )
+        return Response(list(years))
+
+    @action(detail=False, methods=["get"])
     def stats(self, request):
         queryset = self.get_queryset()
         stats = queryset.aggregate(

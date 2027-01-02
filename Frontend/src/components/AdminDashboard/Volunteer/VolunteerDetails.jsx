@@ -17,6 +17,7 @@ import {
   createVolunteer,
   updateVolunteer,
   deleteVolunteer,
+  fetchColleges,
 } from "../../../Utils/api/staffApi";
 import { fetchCompanies } from "../../../Utils/api/companyAPI";
 
@@ -32,7 +33,9 @@ const VolunteerManager = () => {
     volunteerName: "",
     email: "",
     phone: "",
+    collegeId: "",
   });
+  const [colleges, setColleges] = useState([]);
 
   // Read-only drive context shown inside the View/Edit modal; assignment
   // itself happens through the Assign Drive action on the table row.
@@ -63,6 +66,8 @@ const VolunteerManager = () => {
       volunteerName: v.volunteer_name || "",
       email: v.user_email || "",
       phone: v.user_phone_number || "",
+      collegeId: v.college ?? "",
+      collegeName: v.college_name || "",
       driveIds: drives.map((d) => d.id),
       driveName:
         v.drive_name || (driveNames.length ? driveNames.join(", ") : ""),
@@ -87,6 +92,7 @@ const VolunteerManager = () => {
       last_name,
       email: data.email,
       phone_number: data.phone,
+      college: data.collegeId ? Number(data.collegeId) : null,
     };
   };
 
@@ -107,6 +113,12 @@ const VolunteerManager = () => {
   useEffect(() => {
     loadVolunteers();
   }, [loadVolunteers]);
+
+  useEffect(() => {
+    fetchColleges()
+      .then((data) => setColleges(Array.isArray(data) ? data : []))
+      .catch((err) => console.error("Failed to load colleges:", err));
+  }, []);
 
   const stats = useMemo(() => {
     const total = volunteers.length;
@@ -147,6 +159,7 @@ const VolunteerManager = () => {
       volunteerName: "",
       email: "",
       phone: "",
+      collegeId: "",
     });
     setEditingId(null);
     setViewMode(false);
@@ -186,6 +199,7 @@ const VolunteerManager = () => {
       volunteerName: volunteer.volunteerName,
       email: volunteer.email,
       phone: volunteer.phone,
+      collegeId: volunteer.collegeId ?? "",
     });
     setModalDriveName(volunteer.driveName);
     setEditingId(volunteer.id);
@@ -198,6 +212,7 @@ const VolunteerManager = () => {
       volunteerName: volunteer.volunteerName,
       email: volunteer.email,
       phone: volunteer.phone,
+      collegeId: volunteer.collegeId ?? "",
     });
     setModalDriveName(volunteer.driveName);
     setViewMode(true);
@@ -819,6 +834,29 @@ const VolunteerManager = () => {
                     />
                   </div>
                 </div>
+                <div className="space-y-2">
+                  <label
+                    className={`block text-sm font-medium ${themeStyles.textPrimary}`}
+                  >
+                    College
+                  </label>
+                  <select
+                    name="collegeId"
+                    value={formData.collegeId}
+                    onChange={handleInputChange}
+                    disabled={viewMode}
+                    className={`w-full px-4 py-3 ${themeStyles.inputBg} border ${themeStyles.inputBorder} rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent ${themeStyles.inputDisabled} disabled:cursor-not-allowed ${themeStyles.inputText} transition-all`}
+                  >
+                    <option value="">No college</option>
+                    {colleges.map((college) => (
+                      <option key={college.id} value={college.id}>
+                        {college.name}
+                        {college.code ? ` (${college.code})` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
                 {/* Assigned drive is read-only here — use the Assign Drive
                     action on the table row to change it, restricted to
                     drives that are currently active. */}

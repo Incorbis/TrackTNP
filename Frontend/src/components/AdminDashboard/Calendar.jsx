@@ -8,9 +8,10 @@ import {
   Sun,
   Clock,
   AlignLeft,
+  Pencil,
 } from "lucide-react";
 import { useTheme } from "../../Utils/context/ThemeContext";
-import { fetchEvents, createEvent, deleteEvent } from "../../Utils/api/calenderApi"; 
+import { fetchEvents, createEvent, updateEvent, deleteEvent } from "../../Utils/api/calenderApi"; 
 const Calendar = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
   const [currentYear, setCurrentYear] = useState(new Date().getFullYear());
@@ -18,7 +19,9 @@ const Calendar = () => {
 const [loading, setLoading] = useState(true);
 const [error, setError] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const [selectedDate, setSelectedDate] = useState(null);
+  const [selectedEndDate, setSelectedEndDate] = useState(null);
   const [eventTitle, setEventTitle] = useState("");
   const [eventDescription, setEventDescription] = useState("");
   const [startTime, setStartTime] = useState("09:00");
@@ -73,11 +76,13 @@ const collegeOptions = [
   const mapFromApi = (e) => ({
   id: e.id,
   date: new Date(e.start_date).toDateString(), // matches your existing getEventsForDate() comparison
+  endDate: new Date(e.end_date).toDateString(),
   title: e.title,
   description: e.description,
   startTime: new Date(e.start_date).toTimeString().slice(0, 5), // "HH:MM"
   endTime: new Date(e.end_date).toTimeString().slice(0, 5),
   color: e.color,
+  targetColleges: (e.target_colleges || []).map(Number),
 });
 
   useEffect(() => {
@@ -148,14 +153,31 @@ const collegeOptions = [
 
   const handleDateClick = (day) => {
     if (day) {
-      setSelectedDate(new Date(currentYear, currentMonth, day));
+      const date = new Date(currentYear, currentMonth, day);
+      setEditingId(null);
+      setSelectedDate(date);
+      setSelectedEndDate(date);
       setShowModal(true);
       setEventTitle("");
       setEventDescription("");
       setStartTime("09:00");
       setEndTime("10:00");
       setEventColor("#465FFF");
+      setSelectedColleges([]);
     }
+  };
+
+  const handleEditClick = (event) => {
+    setEditingId(event.id);
+    setSelectedDate(new Date(event.date));
+    setSelectedEndDate(new Date(event.endDate));
+    setShowModal(true);
+    setEventTitle(event.title);
+    setEventDescription(event.description || "");
+    setStartTime(event.startTime);
+    setEndTime(event.endTime);
+    setEventColor(event.color);
+    setSelectedColleges(event.targetColleges);
   };
 
   const handleAddEvent = async () => {
@@ -164,21 +186,30 @@ const collegeOptions = [
   const payload = {
     title: eventTitle,
     description: eventDescription,
-    event_type: "other", // no dropdown in the form yet, backend defaults to this anyway
     color: eventColor,
     start_date: combineDateAndTime(selectedDate, startTime),
-    end_date: combineDateAndTime(selectedDate, endTime),
+    end_date: combineDateAndTime(selectedEndDate, endTime),
     target_colleges: selectedColleges,
   };
 
   try {
-    const created = await createEvent(payload);
-    setEvents((prev) => [...prev, mapFromApi(created)]);
+    if (editingId) {
+      const updated = await updateEvent(editingId, payload);
+      setEvents((prev) =>
+        prev.map((event) => (event.id === editingId ? mapFromApi(updated) : event))
+      );
+    } else {
+      const created = await createEvent({
+        ...payload,
+        event_type: "other", // no dropdown in the form yet, backend defaults to this anyway
+      });
+      setEvents((prev) => [...prev, mapFromApi(created)]);
+    }
     setShowModal(false);
     setSelectedColleges([]);
   } catch (err) {
     console.error(err.response?.data || err);
-    setError("Failed to create event. Check the form and try again.");
+    setError(`Failed to ${editingId ? "update" : "create"} event. Check the form and try again.`);
   }
 };
 
@@ -275,7 +306,7 @@ const collegeOptions = [
             </div>
 
             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 sm:gap-4">
-              <div className="flex items-center gap-1 sm:gap-2 w-full sm:w-auto overflow-x-auto">
+              <div className="flex items-center gap-1 sm:gap-2 w-full sm:w-auto flex-wrap">
                 <button
                   onClick={handlePrevMonth}
                   className="p-1.5 sm:p-2 rounded-lg transition-all hover:scale-105 flex-shrink-0"
@@ -411,6 +442,10 @@ const collegeOptions = [
                             {dayEvents.slice(0, 2).map((event) => (
                               <div
                                 key={event.id}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleEditClick(event);
+                                }}
                                 className="text-xs px-1.5 py-0.5 rounded truncate text-white font-medium"
                                 style={{ backgroundColor: event.color }}
                               >
@@ -523,6 +558,16 @@ const collegeOptions = [
                         </div>
                       </div>
                       <button
+                        onClick={() => handleEditClick(event)}
+                        className="p-1.5 sm:p-2 rounded-lg transition-all hover:scale-110 flex-shrink-0"
+                        style={{
+                          color: isDark ? "#98A2B3" : "#667085",
+                        }}
+                        title="Edit"
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
                         onClick={() => handleDeleteEvent(event.id)}
                         className="p-1.5 sm:p-2 rounded-lg transition-all hover:scale-110 flex-shrink-0"
                         style={{
@@ -566,7 +611,7 @@ const collegeOptions = [
                     className="text-xl sm:text-2xl font-bold"
                     style={{ color: isDark ? "#F9FAFB" : "#101828" }}
                   >
-                    Add Event
+                    {editingId ? "Edit Event" : "Add Event"}
                   </h2>
                   <button
                     onClick={() => setShowModal(false)}
@@ -710,7 +755,7 @@ const collegeOptions = [
                         color: isDark ? "#F9FAFB" : "#101828",
                       }}
                     >
-                      {selectedDate?.toLocaleDateString("en-US", {
+                      {selectedEndDate?.toLocaleDateString("en-US", {
                         month: "short",
                         day: "numeric",
                         year: "numeric",
@@ -796,6 +841,18 @@ const collegeOptions = [
                 className="p-4 sm:p-6 border-t flex flex-col sm:flex-row gap-2 sm:gap-3"
                 style={{ borderColor: isDark ? "#344054" : "#E4E7EC" }}
               >
+                {editingId && (
+                  <button
+                    onClick={() => {
+                      handleDeleteEvent(editingId);
+                      setShowModal(false);
+                    }}
+                    className="flex-1 px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-semibold transition-all hover:scale-105 text-sm"
+                    style={{ backgroundColor: "#F04438", color: "#ffffff" }}
+                  >
+                    Delete
+                  </button>
+                )}
                 <button
                   onClick={() => setShowModal(false)}
                   className="flex-1 px-4 sm:px-6 py-2 sm:py-3 rounded-lg font-semibold transition-all hover:scale-105 text-sm"
@@ -825,7 +882,7 @@ const collegeOptions = [
                     e.currentTarget.style.transform = "scale(1)";
                   }}
                 >
-                  Create
+                  {editingId ? "Save" : "Create"}
                 </button>
               </div>
             </div>

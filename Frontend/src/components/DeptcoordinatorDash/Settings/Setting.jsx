@@ -99,12 +99,20 @@ const SettingsContent = () => {
 
   useEffect(() => {
     departmentCoordinatorApi.fetchProfile().then((profile) => {
+      const profileDepartment =
+        typeof profile.department === "object" && profile.department !== null
+          ? profile.department.name
+          : profile.department;
+      const profileCollege =
+        typeof profile.college === "object" && profile.college !== null
+          ? profile.college.name
+          : profile.college;
       setFormData((previous) => ({
         ...previous,
         fullName: profile.full_name || previous.fullName,
         email: profile.email || previous.email,
         phone: profile.phone_number || previous.phone,
-        department: profile.department || previous.department,
+        department: profileDepartment || profileCollege || previous.department,
         role: profile.role || previous.role,
       }));
     }).catch(() => {});

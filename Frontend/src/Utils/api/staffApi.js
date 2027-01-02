@@ -18,6 +18,9 @@ export const deleteVolunteer = (id) =>
 export const fetchStaff = () =>
   apiClient.get("/staff/").then((res) => res.data.results ?? res.data);
 
+export const fetchMyStaff = () =>
+  apiClient.get("/staff/me/").then((res) => res.data);
+
 export const fetchColleges = () =>
   apiClient.get("/colleges/").then((res) => res.data.results ?? res.data);
 

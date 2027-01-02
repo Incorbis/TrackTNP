@@ -50,6 +50,7 @@ class VolunteerSerializer(serializers.ModelSerializer):
 
     # Read-only summaries of every assigned drive, for list rows and modals
     drives = serializers.SerializerMethodField()
+    college_name = serializers.CharField(source='college.name', read_only=True)
 
     class Meta:
         model = Volunteer
@@ -57,6 +58,7 @@ class VolunteerSerializer(serializers.ModelSerializer):
             'id',
             'first_name', 'last_name', 'email', 'phone_number', 'password',
             'volunteer_name', 'user_email', 'user_phone_number',
+            'college', 'college_name',
             'drive_ids', 'drives', 'drive', 'drive_name', 'drive_span_days',
             'is_profile_complete', 'created_at', 'updated_at',
         ]
@@ -131,6 +133,7 @@ class VolunteerSerializer(serializers.ModelSerializer):
         phone_number = validated_data.pop('phone_number')
         password = validated_data.pop('password', None)
         resolved_drives = validated_data.pop('_resolved_drives', None) or []
+        college = validated_data.pop('college', None)
 
         user = User(
             username=email,
@@ -148,6 +151,7 @@ class VolunteerSerializer(serializers.ModelSerializer):
 
         volunteer = Volunteer.objects.create(
             user=user,
+            college=college,
             drive=resolved_drives[0] if resolved_drives else None,
             # drive_name is derived, never client-supplied
             drive_name=', '.join(d.company_name for d in resolved_drives),

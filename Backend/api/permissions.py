@@ -14,6 +14,13 @@ class IsAdminOrStaff(BasePermission):
         return request.user.role in {"admin", "college_coordinator", "department_coordinator"}
 
 
+class IsAdminOrCoordinator(BasePermission):
+    def has_permission(self, request, view):
+        if not request.user or not request.user.is_authenticated:
+            return False
+        return request.user.role in {"admin", "college_coordinator", "department_coordinator"}
+
+
 class IsStudent(BasePermission):
     def has_permission(self, request, view):
         return bool(request.user and request.user.is_authenticated and request.user.role == "student")
@@ -54,7 +61,7 @@ class IsCalendarReader(BasePermission):
             return False
         if request.user.role == "admin":
             return True
-        if request.user.role == "volunteer":
+        if request.user.role in {"student", "volunteer"}:
             return request.method in SAFE_METHODS
         if request.user.role not in {"college_coordinator", "department_coordinator"}:
             return False

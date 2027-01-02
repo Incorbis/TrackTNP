@@ -578,6 +578,9 @@ class Notification(models.Model):
     target_colleges = models.JSONField(default=list, blank=True)
     target_departments = models.JSONField(default=list, blank=True)
     target_years = models.JSONField(default=list, blank=True)
+    notify_students = models.BooleanField(default=True)
+    notify_volunteers = models.BooleanField(default=True)
+    notify_coordinators = models.BooleanField(default=True)
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='notifications_created')
     created_at = models.DateTimeField(auto_now_add=True)
     
@@ -701,6 +704,13 @@ class CalendarEvent(models.Model):
 # Volunteer Management
 class Volunteer(models.Model):
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='volunteer_profile')
+    college = models.ForeignKey(
+        College,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='volunteers',
+    )
     # Legacy single-drive FK — kept for backward compatibility and existing
     # rows; new assignments go through `drives` (many-to-many). A backfill
     # migration copies each volunteer's `drive` into `drives`.
