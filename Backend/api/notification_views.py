@@ -1,4 +1,12 @@
-from django.db.models import Q
+from django.db.models import (
+    Count,
+    IntegerField,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+)
+from django.db.models.functions import Coalesce
 
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -6,7 +14,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .models import Notification, NotificationRecipient, Student
+from .models import Notification, NotificationRecipient
 
 from .serializers import (
     NotificationCreateSerializer,
@@ -49,118 +57,60 @@ class NotificationViewSet(viewsets.ModelViewSet):
         return NotificationListSerializer
 
     def get_queryset(self):
-        queryset = super().get_queryset().prefetch_related(
-            "recipients",
+        queryset = super().get_queryset()
+        user = self.request.user
+
+        if not user.is_authenticated:
+            return queryset.none()
+
+        if user.is_staff or user.is_superuser or user.role == "admin":
+            pass
+        elif user.role in {
+            "student",
+            "volunteer",
+            "college_coordinator",
+            "department_coordinator",
+        }:
+            queryset = queryset.filter(
+                recipients__user=user,
+            ).distinct()
+        else:
+            return queryset.none()
+
+        recipient_counts = (
+            NotificationRecipient.objects.filter(notification=OuterRef("pk"))
+            .order_by()
+            .values("notification")
+            .annotate(total=Count("id"))
+            .values("total")
+        )
+        read_counts = (
+            NotificationRecipient.objects.filter(
+                notification=OuterRef("pk"),
+                is_read=True,
+            )
+            .order_by()
+            .values("notification")
+            .annotate(total=Count("id"))
+            .values("total")
         )
 
-        # ---------------------------------------------------------
-        # STUDENT TARGET FILTER
-        # ---------------------------------------------------------
-        #
-        # Only apply this filtering when the logged-in request
-        # belongs to a Student.
-        #
-        # Empty target list means "everyone".
-        # ---------------------------------------------------------
-
-        student = None
-
-        if self.request.user.is_authenticated:
-            try:
-                student = Student.objects.select_related(
-                    "college",
-                    "department",
-                ).get(
-                    user=self.request.user
-                )
-            except Student.DoesNotExist:
-                student = None
-
-        if student:
-            matching_ids = []
-
-            for notification in queryset:
-
-                target_colleges = (
-                    notification.target_colleges or []
-                )
-
-                target_departments = (
-                    notification.target_departments or []
-                )
-
-                target_years = (
-                    notification.target_years or []
-                )
-
-                # -------------------------------------------------
-                # College matching
-                # -------------------------------------------------
-
-                college_match = (
-                    not target_colleges
-                    or str(student.college_id)
-                    in [str(value) for value in target_colleges]
-                    or str(student.college.name)
-                    in [str(value) for value in target_colleges]
-                    or str(getattr(student.college, "code", ""))
-                    in [str(value) for value in target_colleges]
-                )
-
-                # -------------------------------------------------
-                # Department matching
-                # -------------------------------------------------
-
-                department_match = (
-                    not target_departments
-                    or str(student.department_id)
-                    in [
-                        str(value)
-                        for value in target_departments
-                    ]
-                    or str(student.department.name)
-                    in [
-                        str(value)
-                        for value in target_departments
-                    ]
-                    or str(getattr(student.department, "code", ""))
-                    in [
-                        str(value)
-                        for value in target_departments
-                    ]
-                )
-
-                # -------------------------------------------------
-                # Year matching
-                # -------------------------------------------------
-
-                year_match = (
-                    not target_years
-                    or str(student.year)
-                    in [
-                        str(value)
-                        for value in target_years
-                    ]
-                )
-
-                # -------------------------------------------------
-                # Final match
-                # -------------------------------------------------
-
-                if (
-                    college_match
-                    and department_match
-                    and year_match
-                ):
-                    matching_ids.append(notification.id)
-
-            queryset = queryset.filter(
-                id__in=matching_ids
+        queryset = queryset.annotate(
+            annotated_recipient_count=Coalesce(
+                Subquery(recipient_counts, output_field=IntegerField()),
+                0,
+            ),
+            annotated_read_count=Coalesce(
+                Subquery(read_counts, output_field=IntegerField()),
+                0,
+            ),
+        ).prefetch_related(
+            Prefetch(
+                "recipients",
+                queryset=NotificationRecipient.objects.filter(user=user),
+                to_attr="current_user_recipients",
             )
-        elif self.request.user.is_authenticated and self.request.user.role == "volunteer":
-            queryset = queryset.filter(
-                recipients__user=self.request.user,
-            ).distinct()
+        )
 
         # ---------------------------------------------------------
         # SEARCH
@@ -250,6 +200,8 @@ class NotificationViewSet(viewsets.ModelViewSet):
         )
 
         receipt.mark_read()
+
+        notification = self.get_queryset().get(pk=notification.pk)
 
         return Response(
             NotificationListSerializer(

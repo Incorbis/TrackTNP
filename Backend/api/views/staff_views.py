@@ -33,13 +33,30 @@ class StaffSelfView(APIView):
         ).first()
         if not staff:
             return Response({"detail": "Active staff profile not found."}, status=404)
+        department = (
+            {
+                "id": staff.department_id,
+                "name": staff.department.name,
+                "code": staff.department.code,
+            }
+            if staff.department
+            else None
+        )
         return Response({
             "id": staff.id,
             "full_name": staff.user.get_full_name(),
             "email": staff.user.email,
             "phone_number": staff.user.phone_number,
             "role": staff.role,
-            "college": staff.college.name,
+            "college": {
+                "id": staff.college_id,
+                "name": staff.college.name,
+                "code": staff.college.code,
+            },
+            "department": department,
+            "college_name": staff.college.name,
             "college_code": staff.college.code,
-            "department": staff.department.name if staff.department else "All departments",
+            "department_name": (
+                staff.department.name if staff.department else "All departments"
+            ),
         })

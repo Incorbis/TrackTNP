@@ -2,14 +2,35 @@ import { useEffect, useState } from 'react';
 import {
   Bell,
   Calendar,
-  User,
   Users,
-  UserCheck,
   CheckCircle,
 } from 'lucide-react';
 
 import { useTheme } from '../../Utils/context/ThemeContext';
 import { notificationsApi } from '../../Utils/api/NotificationApi';
+
+const TYPE_BADGES = {
+  general: {
+    icon: Bell,
+    label: 'General',
+    color: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-400',
+  },
+  drive: {
+    icon: Users,
+    label: 'Drive',
+    color: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
+  },
+  result: {
+    icon: CheckCircle,
+    label: 'Result',
+    color: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
+  },
+  urgent: {
+    icon: Bell,
+    label: 'Urgent',
+    color: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
+  },
+};
 
 
 export default function VolunteerNotifications({ userType = 'student' }) {
@@ -264,59 +285,6 @@ export default function VolunteerNotifications({ userType = 'student' }) {
 
 
   // ============================================================
-  // RECIPIENT BADGE
-  // ============================================================
-
-  const getRecipientBadge = (type) => {
-
-    switch (type) {
-
-      case 'student':
-      case 'students':
-
-        return {
-          icon: User,
-          label: 'Students',
-          color:
-            'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
-        };
-
-
-      case 'volunteer':
-      case 'volunteers':
-
-        return {
-          icon: UserCheck,
-          label: 'Volunteers',
-          color:
-            'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400',
-        };
-
-
-      case 'both':
-      case 'all':
-
-        return {
-          icon: Users,
-          label: 'All',
-          color:
-            'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400',
-        };
-
-
-      default:
-
-        return {
-          icon: Bell,
-          label: 'General',
-          color:
-            'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-400',
-        };
-    }
-  };
-
-
-  // ============================================================
   // LOADING
   // ============================================================
 
@@ -524,9 +492,8 @@ export default function VolunteerNotifications({ userType = 'student' }) {
                 (notification) => {
 
                   const recipientInfo =
-                    getRecipientBadge(
-                      notification.notificationType
-                    );
+                    TYPE_BADGES[notification.notificationType] ||
+                    TYPE_BADGES.general;
 
                   const RecipientIcon =
                     recipientInfo.icon;

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
-from ..models import Notification, NotificationRecipient, Student
+from ..models import Notification, Staff
+from ..notifications import create_notification_recipients
 
 
 class NotificationListSerializer(serializers.ModelSerializer):
@@ -51,9 +52,15 @@ class NotificationListSerializer(serializers.ModelSerializer):
         return obj.recipients.filter(user=request.user, is_read=True).exists()
 
     def get_recipientCount(self, obj):
+        annotated = getattr(obj, "annotated_recipient_count", None)
+        if annotated is not None:
+            return annotated
         return obj.recipients.count()
 
     def get_readCount(self, obj):
+        annotated = getattr(obj, "annotated_read_count", None)
+        if annotated is not None:
+            return annotated
         return obj.recipients.filter(is_read=True).count()
 
 
@@ -121,6 +128,39 @@ class NotificationCreateSerializer(serializers.ModelSerializer):
 
         return value
 
+    def validate(self, attrs):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        role = getattr(user, "role", None)
+
+        if role not in {"college_coordinator", "department_coordinator"}:
+            return attrs
+
+        try:
+            staff = Staff.objects.select_related("college", "department").get(
+                user=user
+            )
+        except Staff.DoesNotExist:
+            raise serializers.ValidationError(
+                "No staff profile is linked to this account."
+            )
+
+        if not staff.college_id:
+            raise serializers.ValidationError(
+                "Your staff profile is not linked to a college."
+            )
+
+        attrs["target_colleges"] = [str(staff.college_id)]
+
+        if role == "department_coordinator":
+            if not staff.department_id:
+                raise serializers.ValidationError(
+                    "Your staff profile is not linked to a department."
+                )
+            attrs["target_departments"] = [str(staff.department_id)]
+
+        return attrs
+
     def create(self, validated_data):
         request = self.context.get("request")
 
@@ -133,76 +173,7 @@ class NotificationCreateSerializer(serializers.ModelSerializer):
             ),
         )
 
-        # ---------------------------------------------------------
-        # Create recipient rows for matching students
-        # ---------------------------------------------------------
-
-        target_colleges = notification.target_colleges or []
-        target_departments = notification.target_departments or []
-        target_years = notification.target_years or []
-
-        students = Student.objects.select_related(
-            "college",
-            "department",
-            "user",
-        ).all()
-
-        matching_students = []
-
-        for student in students:
-
-            # Empty target = all
-            college_match = (
-                not target_colleges
-                or str(student.college_id) in [str(x) for x in target_colleges]
-                or str(student.college.name) in [str(x) for x in target_colleges]
-                or str(getattr(student.college, "code", "")) in [
-                    str(x) for x in target_colleges
-                ]
-            )
-
-            department_match = (
-                not target_departments
-                or str(student.department_id) in [
-                    str(x) for x in target_departments
-                ]
-                or str(student.department.name) in [
-                    str(x) for x in target_departments
-                ]
-                or str(getattr(student.department, "code", "")) in [
-                    str(x) for x in target_departments
-                ]
-            )
-
-            year_match = (
-                not target_years
-                or str(student.year) in [
-                    str(x) for x in target_years
-                ]
-            )
-
-            if college_match and department_match and year_match:
-                matching_students.append(
-                    NotificationRecipient(
-                        notification=notification,
-                        user=student.user,
-                    )
-                )
-
-        if not target_colleges and not target_departments and not target_years:
-            from ..models import Volunteer
-            matching_students.extend(
-                NotificationRecipient(
-                    notification=notification,
-                    user_id=user_id,
-                )
-                for user_id in Volunteer.objects.values_list("user_id", flat=True)
-            )
-
-        NotificationRecipient.objects.bulk_create(
-            matching_students,
-            ignore_conflicts=True,
-        )
+        create_notification_recipients(notification)
 
         return notification
 

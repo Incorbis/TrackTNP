@@ -11,6 +11,9 @@ export const fetchStudentById = (id) =>
 export const fetchStudentStats = (params = {}) =>
   apiClient.get("/students/stats/", { params }).then((response) => response.data);
 
+export const fetchStudentYears = () =>
+  apiClient.get("/students/years/").then((response) => response.data);
+
 export const createStudent = (data) =>
   apiClient.post("/students/", data).then((response) => response.data);
 

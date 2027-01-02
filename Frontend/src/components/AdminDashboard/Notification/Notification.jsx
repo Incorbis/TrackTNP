@@ -16,6 +16,8 @@ import {
 } from "lucide-react";
 import { useTheme } from "../../../Utils/context/ThemeContext";
 import { notificationsApi } from "../../../Utils/api/NotificationApi";
+import { fetchColleges, fetchDepartments } from "../../../Utils/api/staffApi";
+import { fetchStudentYears } from "../../../Utils/api/studentsApi";
 
 // ── Badge ─────────────────────────────────────────────────────────────────────
 const Badge = ({ children, variant = "default", className = "", ...props }) => {
@@ -91,11 +93,11 @@ const FieldError = ({ error, errorText }) =>
   ) : null;
 
 // ── Multi-select checkbox group (for target colleges / departments / years) ──
-const CheckboxGroup = ({ label, name, options, selected, onChange, t }) => {
-  const toggle = (option) => {
-    const next = selected.includes(option)
-      ? selected.filter((o) => o !== option)
-      : [...selected, option];
+const CheckboxGroup = ({ label, name, options = [], selected, onChange, t, loading = false }) => {
+  const toggle = (value) => {
+    const next = selected.includes(value)
+      ? selected.filter((o) => o !== value)
+      : [...selected, value];
     onChange(name, next);
   };
   return (
@@ -107,23 +109,31 @@ const CheckboxGroup = ({ label, name, options, selected, onChange, t }) => {
         </span>
       </label>
       <div className={`flex flex-wrap gap-2 p-3 border ${t.inputBorder} rounded-xl ${t.inputBg}`}>
-        {options.map((option) => {
-          const active = selected.includes(option);
-          return (
-            <button
-              type="button"
-              key={option}
-              onClick={() => toggle(option)}
-              className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                active
-                  ? "bg-blue-600 border-blue-600 text-white"
-                  : `${t.buttonBg} ${t.buttonBorder} ${t.textSecondary} ${t.buttonHover}`
-              }`}
-            >
-              {option}
-            </button>
-          );
-        })}
+        {loading ? (
+          <span className={`text-xs ${t.textTertiary}`}>Loading...</span>
+        ) : options.length === 0 ? (
+          <span className={`text-xs ${t.textTertiary}`}>No options available</span>
+        ) : (
+          options.map((option) => {
+            const value = typeof option === "object" && option !== null ? option.value : option;
+            const optionLabel = typeof option === "object" && option !== null ? option.label : option;
+            const active = selected.includes(value);
+            return (
+              <button
+                type="button"
+                key={value}
+                onClick={() => toggle(value)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                  active
+                    ? "bg-blue-600 border-blue-600 text-white"
+                    : `${t.buttonBg} ${t.buttonBorder} ${t.textSecondary} ${t.buttonHover}`
+                }`}
+              >
+                {optionLabel}
+              </button>
+            );
+          })
+        )}
       </div>
     </div>
   );
@@ -153,6 +163,13 @@ const NotificationAdmin = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
+  const [collegeOptions, setCollegeOptions] = useState([]);
+  const [departmentOptions, setDepartmentOptions] = useState([]);
+  const [yearOptions, setYearOptions] = useState([]);
+  const [optionsLoading, setOptionsLoading] = useState(false);
+  const [departmentsLoading, setDepartmentsLoading] = useState(false);
+  const [optionsError, setOptionsError] = useState("");
+
   // App modal state (replaces all alert / confirm)
   const [appModal, setAppModal] = useState({
     isOpen: false, type: "alert", title: "", message: "", onConfirm: null,
@@ -170,17 +187,6 @@ const NotificationAdmin = () => {
   // Notification Form State
   const emptyForm = { title: "", message: "", notificationType: "general", targetColleges: [], targetDepartments: [], targetYears: [] };
   const [notificationForm, setNotificationForm] = useState(emptyForm);
-
-  const colleges = [
-    "Pimpri Chinchwad College of Engineering PCCOE",
-    "Pimpri Chinchwad College of Engineering & Research PCCOER",
-    "Nutan Maharashtra Institute of Engineering and Technology NMIET",
-  ];
-  const departments = [
-    "Computer Science", "Information Technology",
-    "Electronics & Telecommunication", "Mechanical", "Civil",
-  ];
-  const years = ["Third Year", "Final Year"];
 
   // ── Themes ──────────────────────────────────────────────────────────────────
   const getLightTheme = () => ({
@@ -247,6 +253,85 @@ const NotificationAdmin = () => {
     const timeout = setTimeout(loadData, 300); // debounce search
     return () => clearTimeout(timeout);
   }, [loadData]);
+
+  useEffect(() => {
+    if (!showCreateModal) return undefined;
+    let cancelled = false;
+
+    setOptionsLoading(true);
+    setOptionsError("");
+    Promise.all([fetchColleges(), fetchStudentYears()])
+      .then(([collegeList, yearList]) => {
+        if (cancelled) return;
+        setCollegeOptions(
+          (collegeList || []).map((college) => ({
+            value: String(college.id),
+            label: college.code ? `${college.name} (${college.code})` : college.name,
+          }))
+        );
+        setYearOptions(
+          (yearList || [])
+            .filter((year) => year !== null && String(year).trim() !== "")
+            .map((year) => ({ value: String(year), label: String(year) }))
+        );
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setOptionsError(err.message || "Failed to load targeting options.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setOptionsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showCreateModal]);
+
+  useEffect(() => {
+    if (!showCreateModal) return undefined;
+    let cancelled = false;
+
+    setDepartmentsLoading(true);
+    const collegeIds = notificationForm.targetColleges;
+    const request = collegeIds.length
+      ? Promise.all(collegeIds.map((collegeId) => fetchDepartments(collegeId))).then((lists) => lists.flat())
+      : fetchDepartments();
+
+    request
+      .then((departmentList) => {
+        if (cancelled) return;
+        const uniqueDepartments = Array.from(
+          new Map((departmentList || []).map((department) => [String(department.id), department])).values()
+        );
+        const options = uniqueDepartments.map((department) => ({
+          value: String(department.id),
+          label: `${department.name}${department.code ? ` (${department.code})` : ""} — ${department.college_name}`,
+        }));
+        setDepartmentOptions(options);
+
+        const validValues = new Set(options.map((option) => option.value));
+        setNotificationForm((prev) => {
+          const nextDepartments = prev.targetDepartments.filter((value) => validValues.has(value));
+          if (nextDepartments.length === prev.targetDepartments.length) return prev;
+          return { ...prev, targetDepartments: nextDepartments };
+        });
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setDepartmentOptions([]);
+          setOptionsError(err.message || "Failed to load departments.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setDepartmentsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [showCreateModal, notificationForm.targetColleges]);
 
   // ── Filter (client-side safety net; server already filters) ─────────────────
   const filteredNotifications = useMemo(() => notifications, [notifications]);
@@ -565,9 +650,15 @@ const NotificationAdmin = () => {
               </div>
 
               {/* Targeting — multi-select, empty = everyone in that dimension */}
-              <CheckboxGroup label="Colleges" name="targetColleges" options={colleges} selected={notificationForm.targetColleges} onChange={setTargetField} t={t} />
-              <CheckboxGroup label="Departments" name="targetDepartments" options={departments} selected={notificationForm.targetDepartments} onChange={setTargetField} t={t} />
-              <CheckboxGroup label="Years" name="targetYears" options={years} selected={notificationForm.targetYears} onChange={setTargetField} t={t} />
+              {optionsError && (
+                <p className={`flex items-center gap-1.5 text-xs ${t.errorText}`}>
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                  {optionsError}
+                </p>
+              )}
+              <CheckboxGroup label="Colleges" name="targetColleges" options={collegeOptions} selected={notificationForm.targetColleges} onChange={setTargetField} t={t} loading={optionsLoading} />
+              <CheckboxGroup label="Departments" name="targetDepartments" options={departmentOptions} selected={notificationForm.targetDepartments} onChange={setTargetField} t={t} loading={departmentsLoading} />
+              <CheckboxGroup label="Years" name="targetYears" options={yearOptions} selected={notificationForm.targetYears} onChange={setTargetField} t={t} loading={optionsLoading} />
 
               {/* Actions */}
               <div className="flex flex-col sm:flex-row gap-3 pt-2">

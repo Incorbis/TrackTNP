@@ -7,7 +7,6 @@ import {
 } from "lucide-react";
 import { useTheme } from "../../Utils/context/ThemeContext";
 import { fetchEvents } from "../../Utils/api/calenderApi";
-import { fetchStudentProfile } from "../../Utils/api/studentOverviewApi";
 
 const mapFromApi = (e) => ({
   id: e.id,
@@ -19,20 +18,6 @@ const mapFromApi = (e) => ({
   color: e.color,
   target_colleges: e.target_colleges || [],
 });
-
-/**
- * An event with an empty target_colleges list is intended for everyone.
- * Otherwise the event must target the student's college by id, name, or
- * code — the same matching the notification backend performs.
- */
-const eventTargetsStudent = (event, collegeId, collegeName, collegeCode) => {
-  const targets = (event.target_colleges || []).map((v) => String(v));
-  if (targets.length === 0) return true;
-  const identifiers = [collegeId, collegeName, collegeCode]
-    .filter((v) => v !== null && v !== undefined && v !== "")
-    .map((v) => String(v));
-  return identifiers.some((id) => targets.includes(id));
-};
 
 const StudentCalendar = () => {
   const [currentMonth, setCurrentMonth] = useState(new Date().getMonth());
@@ -53,47 +38,19 @@ const StudentCalendar = () => {
 
   const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-  // Load events from the real API, filtered to this student's college.
-  // The college identifiers come from the student's own profile endpoint,
-  // replacing the previous hardcoded college ID.
   useEffect(() => {
-    const loadEvents = async () => {
+    const load = async () => {
       try {
-        setLoading(true);
-        setError(null);
-
-        let collegeId = null;
-        let collegeName = null;
-        let collegeCode = null;
-        try {
-          const profile = await fetchStudentProfile();
-          collegeId = profile.college ?? null;
-          collegeName = profile.college_name ?? null;
-          collegeCode = profile.college_code ?? null;
-        } catch (profileErr) {
-          // Without a profile we can only safely show college-agnostic
-          // events (empty target lists).
-          console.error(profileErr);
-        }
-
+        setLoading(true); setError(null);
         const data = await fetchEvents();
-        const mapped = data.map(mapFromApi);
-
-        const filtered = mapped.filter((e) =>
-          eventTargetsStudent(e, collegeId, collegeName, collegeCode)
-        );
-
-        setEvents(filtered);
+        setEvents(data.map(mapFromApi));
       } catch (err) {
         console.error(err);
         setError("Failed to load events.");
         setEvents([]);
-      } finally {
-        setLoading(false);
-      }
+      } finally { setLoading(false); }
     };
-
-    loadEvents();
+    load();
   }, []);
 
 

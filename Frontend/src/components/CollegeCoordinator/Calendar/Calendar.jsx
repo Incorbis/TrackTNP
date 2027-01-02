@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -17,7 +17,7 @@ const CollgeCoordinatorCalendar = () => {
   const [showEventModal, setShowEventModal] = useState(false);
   const [selectedDateEvents, setSelectedDateEvents] = useState([]);
   const [selectedDate, setSelectedDate] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const { theme } = useTheme();
 
   const months = [
@@ -29,33 +29,33 @@ const CollgeCoordinatorCalendar = () => {
   const daysOfWeek = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
   // Load Events
-  useEffect(() => {
-    const loadEvents = async () => {
-      try {
-        setLoading(true);
-        const result = await collegeCoordinatorApi.fetchEvents();
-        setEvents(result.map((event) => {
-          const start = new Date(event.start_date);
-          const end = new Date(event.end_date || event.start_date);
-          return {
-            ...event,
-            date: start.toDateString(),
-            startTime: start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            endTime: end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-            color: event.color || "#465FFF",
-          };
-        }));
-      } catch {
-        setEvents([]);
-      } finally {
-        setLoading(false);
-      }
-    };
+  const loadEvents = useCallback(async () => {
+    try {
+      setError(null);
+      const result = await collegeCoordinatorApi.fetchEvents();
+      setEvents(result.map((event) => {
+        const start = new Date(event.start_date);
+        const end = new Date(event.end_date || event.start_date);
+        return {
+          ...event,
+          date: start.toDateString(),
+          startTime: start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          endTime: end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          color: event.color || "#465FFF",
+        };
+      }));
+    } catch (err) {
+      console.error("Failed to load events:", err);
+      setError(err?.message || "Failed to load events.");
+      setEvents([]);
+    }
+  }, []);
 
+  useEffect(() => {
     loadEvents();
     const interval = setInterval(loadEvents, 5000);
     return () => clearInterval(interval);
-  }, []);
+  }, [loadEvents]);
 
   const getDaysInMonth = (month, year) =>
     new Date(year, month + 1, 0).getDate();
@@ -193,6 +193,30 @@ const CollgeCoordinatorCalendar = () => {
               </button>
             </div>
           </div>
+
+          {error && (
+            <div
+              role="alert"
+              className={`flex flex-col gap-3 rounded-xl border p-4 text-sm shadow-md sm:flex-row sm:items-center sm:justify-between ${
+                isDark
+                  ? "border-red-800 bg-red-950/40 text-red-200"
+                  : "border-red-200 bg-red-50 text-red-700"
+              }`}
+            >
+              <span>{error}</span>
+              <button
+                type="button"
+                onClick={loadEvents}
+                className={`self-start rounded-lg border px-4 py-1.5 font-medium transition sm:self-auto ${
+                  isDark
+                    ? "border-red-700 bg-red-900/40 text-red-100 hover:bg-red-900"
+                    : "border-red-300 bg-white text-red-700 hover:bg-red-100"
+                }`}
+              >
+                Retry
+              </button>
+            </div>
+          )}
 
           {/* Calendar Grid */}
           <div className={`rounded-xl border ${t.cardBg} ${t.cardBorder} shadow-md overflow-hidden`}>
